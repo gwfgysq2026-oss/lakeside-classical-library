@@ -1,0 +1,85 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="我的摘录与批注" subtitle="Highlights & Annotations Management">
+  <section class="space-y-6">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div>
+        <h1 class="font-serifClassic text-2xl font-semibold">
+          我的摘录与批注 <span class="text-sm font-normal" style="color: var(--text-ink-muted);">/ Highlights & Annotations</span>
+        </h1>
+        <p class="text-xs mt-1" style="color: var(--text-ink-muted);">
+          在阅读器中划词即可收集摘录与批注，支持在此集中查看与导出。
+        </p>
+      </div>
+      <button id="export-all-highlights-btn" type="button" class="px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer" style="background-color: var(--accent-lake); color: var(--text-rice);">
+        导出全部摘录 (.md)
+      </button>
+    </div>
+
+    <div id="all-highlights-container" class="space-y-3"></div>
+  </section>
+
+  <script>
+    import { loadHighlights, saveHighlights } from '../utils/storage';
+
+    const container = document.getElementById('all-highlights-container')!;
+
+    function renderHighlights() {
+      const list = loadHighlights();
+      if (list.length === 0) {
+        container.innerHTML = `<div class="rounded-xl p-8 border text-center text-xs" style="background-color: var(--bg-parchment-alt); border-color: var(--border-silk); color: var(--text-ink-muted);">暂无划线摘录，前往任意书籍阅读页选中文字即可保存。</div>`;
+        return;
+      }
+
+      container.innerHTML = list
+        .map(
+          (h) => `
+          <article class="rounded-xl p-4 border space-y-2" style="background-color: var(--bg-parchment-alt); border-color: var(--border-silk);">
+            <div class="flex items-center justify-between text-xs" style="color: var(--text-ink-muted);">
+              <span>出自：《${h.bookTitle}》</span>
+              <span>${h.createdAt.slice(0, 10)}</span>
+            </div>
+            <blockquote class="pl-3 border-l-2 font-serifClassic text-sm" style="border-color: var(--accent-gold);">
+              “${h.quote}”
+            </blockquote>
+            ${h.note ? `<p class="text-xs" style="color: var(--accent-lake);">批注：${h.note}</p>` : ''}
+            <div class="flex justify-end">
+              <button type="button" data-del-hl="${h.id}" class="text-xs text-[#9e3b33] cursor-pointer">删除</button>
+            </div>
+          </article>
+        `
+        )
+        .join('');
+
+      container.querySelectorAll('[data-del-hl]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-del-hl');
+          saveHighlights(loadHighlights().filter((x) => x.id !== id));
+          renderHighlights();
+        });
+      });
+    }
+
+    document.getElementById('export-all-highlights-btn')?.addEventListener('click', () => {
+      const list = loadHighlights();
+      const md = [
+        '# 湖畔古典书房 · 全部划线与批注',
+        '',
+        ...list.map(
+          (h) => `## 《${h.bookTitle}》 (${h.createdAt.slice(0, 10)})\n> ${h.quote}\n\n${h.note ? `批注：${h.note}\n` : ''}`
+        ),
+      ].join('\n');
+      const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `湖畔摘录批注-${new Date().toISOString().slice(0, 10)}.md`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    renderHighlights();
+  </script>
+</BaseLayout>

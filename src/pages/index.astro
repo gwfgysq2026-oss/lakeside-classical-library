@@ -1,0 +1,234 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import CloudBorderSvg from '../components/common/CloudBorderSvg.astro';
+import { CATEGORY_META_MAP, FIXED_CATEGORIES } from '../utils/constants';
+
+const builtinBooks = await getCollection('books');
+const featuredBooks = builtinBooks.slice(0, 3);
+const recentBooks = [...builtinBooks].sort(
+  (a, b) => b.data.pubDate.getTime() - a.data.pubDate.getTime()
+);
+
+const quickShortcuts = [
+  { href: '/read/shiji-boyi', zh: '继续阅读', en: 'Continue Reading', desc: '进入最近阅读或精选典籍', badge: 'Reader' },
+  { href: '/collection', zh: '我的藏书', en: 'My Collection', desc: '8 大分类检索与图书上传/删除', badge: '8 Genres' },
+  { href: '/bookshelf', zh: '我的书架', en: 'My Bookshelf', desc: '3D 书架、状态分组与拖拽排序', badge: '3D Shelf' },
+  { href: '/stats', zh: '阅读统计', en: 'Reading Stats', desc: '阅读时长、天数、图表与日历', badge: 'Analytics' },
+  { href: '/notes', zh: '我的笔记', en: 'My Notes', desc: '富文本笔记、标签与全文搜索', badge: 'Tiptap' },
+  { href: '/stats#goals', zh: '阅读目标', en: 'Reading Goals', desc: '每日/周/月时长或字数目标进度', badge: 'Targets' },
+  { href: '/stats#badges', zh: '成就徽章', en: 'Achievements', desc: '阅读里程碑与自动解锁徽章', badge: 'Badges' },
+  { href: '/about', zh: '关于我的', en: 'About Me', desc: '专属域名 www.daifq.ccwu.cc 与架构', badge: 'Profile' },
+];
+---
+
+<BaseLayout title="首页" subtitle="清新湖畔·古典书房 个人数字图书馆首页">
+  <section class="rounded-xl p-6 sm:p-8 border mb-8" style="background-color: var(--bg-parchment-alt); border-color: var(--border-silk);">
+    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+      <div class="max-w-2xl space-y-2.5">
+        <p class="text-xs uppercase tracking-widest font-medium" style="color: var(--accent-lake);">
+          Lakeside Pavilion · Quiet Study · 湖畔木屋与日光书桌
+        </p>
+        <h1 class="font-serifClassic text-2xl sm:text-4xl font-semibold leading-snug" style="color: var(--text-ink);">
+          静坐湖畔听风，翻阅无版权典籍与手札
+        </h1>
+        <p class="text-sm leading-relaxed" style="color: var(--text-ink-muted);">
+          本数字图书馆收录经确认无版权的文学典籍、手稿与个人学习笔记，所有阅读进度、批注、书架排序与偏好均保存于本地浏览器，营造安静专注的个人书房。
+        </p>
+      </div>
+
+      <div
+        id="continue-reading-box"
+        class="lg:w-80 rounded-xl p-4 border shrink-0"
+        style="background-color: var(--bg-surface); border-color: var(--accent-gold);"
+      >
+        <div class="text-xs font-medium mb-1" style="color: var(--accent-gold);">
+          继续阅读 · Continue Reading
+        </div>
+        <div id="continue-book-title" class="font-serifClassic font-semibold text-base" style="color: var(--text-ink);">
+          《史记·伯夷列传》节选与湖畔批注
+        </div>
+        <p id="continue-book-meta" class="text-xs mt-1" style="color: var(--text-ink-muted);">
+          分类：中国古典 · 当前进度：0%
+        </p>
+        <a
+          id="continue-book-link"
+          href="/read/shiji-boyi"
+          class="mt-3 inline-flex items-center justify-center w-full py-2 px-3 rounded-lg text-xs font-medium transition"
+          style="background-color: var(--accent-lake); color: var(--text-rice);"
+        >
+          立即翻开 · Open Reader
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section class="mb-9">
+    <div class="flex items-baseline justify-between mb-4">
+      <div>
+        <h2 class="font-serifClassic text-xl font-semibold">书斋快捷入口</h2>
+        <span class="text-xs" style="color: var(--text-ink-muted);">Quick Shortcuts · 8 Core Modules</span>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+      {
+        quickShortcuts.map((item) => (
+          <a
+            href={item.href}
+            class="group rounded-xl p-4 border transition hover:-translate-y-0.5"
+            style="background-color: var(--bg-parchment-alt); border-color: var(--border-silk);"
+          >
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <span class="font-serifClassic font-semibold text-base">
+                {item.zh} <span class="text-xs font-normal" style="color: var(--text-ink-muted);">/ {item.en}</span>
+              </span>
+              <span
+                class="text-[11px] px-2 py-0.5 rounded-full"
+                style="background-color: var(--accent-gold-soft); color: var(--text-ink);"
+              >
+                {item.badge}
+              </span>
+            </div>
+            <p class="text-xs leading-relaxed" style="color: var(--text-ink-muted);">
+              {item.desc}
+            </p>
+          </a>
+        ))
+      }
+    </div>
+  </section>
+
+  <CloudBorderSvg variant="divider" />
+
+  <section class="my-8">
+    <div class="flex items-baseline justify-between mb-4">
+      <div>
+        <h2 class="font-serifClassic text-xl font-semibold">八大典籍分类导航</h2>
+        <span class="text-xs" style="color: var(--text-ink-muted);">Fixed 8 Categories · 点击进入对应藏书分类</span>
+      </div>
+      <a href="/collection" class="text-xs underline" style="color: var(--accent-lake);">
+        全部藏书与上传 →
+      </a>
+    </div>
+
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      {
+        FIXED_CATEGORIES.map((cat, idx) => {
+          const meta = CATEGORY_META_MAP[cat];
+          return (
+            <a
+              href={`/collection?category=${encodeURIComponent(cat)}`}
+              class="rounded-xl p-3.5 border transition hover:border-[var(--accent-gold)]"
+              style="background-color: var(--bg-surface); border-color: var(--border-silk);"
+            >
+              <div class="text-xs" style="color: var(--accent-gold);">0{idx + 1} · {meta.en}</div>
+              <div class="font-serifClassic font-semibold text-base mt-0.5">{meta.zh}</div>
+              <div class="text-[11px] mt-1" style="color: var(--text-ink-muted);">
+                专属皮肤：{meta.themeLabelZh}
+              </div>
+            </a>
+          );
+        })
+      }
+    </div>
+  </section>
+
+  <section class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-8">
+    <div class="rounded-xl p-5 border" style="background-color: var(--bg-parchment-alt); border-color: var(--border-silk);">
+      <h2 class="font-serifClassic text-lg font-semibold mb-1">精选推荐</h2>
+      <p class="text-xs mb-4" style="color: var(--text-ink-muted);">Featured Selections · 无版权经典与手札</p>
+      <div class="space-y-3">
+        {
+          featuredBooks.map((book) => (
+            <a
+              href={`/read/${book.slug}`}
+              class="block rounded-lg p-3.5 border transition hover:border-[var(--accent-gold)]"
+              style="background-color: var(--bg-surface); border-color: var(--border-silk);"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-serifClassic font-semibold text-sm">{book.data.title}</span>
+                <span
+                  class="text-[11px] px-2 py-0.5 rounded shrink-0"
+                  style="background-color: var(--accent-gold-soft);"
+                >
+                  {book.data.category}
+                </span>
+              </div>
+              <p class="text-xs mt-1 line-clamp-2" style="color: var(--text-ink-muted);">
+                {book.data.description}
+              </p>
+            </a>
+          ))
+        }
+      </div>
+    </div>
+
+    <div class="rounded-xl p-5 border" style="background-color: var(--bg-parchment-alt); border-color: var(--border-silk);">
+      <h2 class="font-serifClassic text-lg font-semibold mb-1">最近更新</h2>
+      <p class="text-xs mb-4" style="color: var(--text-ink-muted);">Recent Updates · 按收录时间排序</p>
+      <div class="space-y-3">
+        {
+          recentBooks.map((book) => (
+            <a
+              href={`/read/${book.slug}`}
+              class="block rounded-lg p-3.5 border transition hover:border-[var(--accent-lake)]"
+              style="background-color: var(--bg-surface); border-color: var(--border-silk);"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-serifClassic font-semibold text-sm">{book.data.title}</span>
+                <span class="text-xs shrink-0" style="color: var(--text-ink-muted);">
+                  {book.data.pubDate.toISOString().slice(0, 10)}
+                </span>
+              </div>
+              <p class="text-xs mt-1" style="color: var(--text-ink-muted);">
+                分类：{book.data.category} · 约 {book.data.wordCount ?? 600} 字
+              </p>
+            </a>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <script is:inline>
+    (function () {
+      try {
+        const prefsRaw = localStorage.getItem('lakeside_library_prefs_v1');
+        const prefs = prefsRaw ? JSON.parse(prefsRaw) : {};
+        const bookMeta = prefs.bookMeta || {};
+        let latestId = null;
+        let latestTime = '';
+
+        for (const [id, meta] of Object.entries(bookMeta)) {
+          if (meta && meta.lastReadAt && meta.lastReadAt > latestTime) {
+            latestTime = meta.lastReadAt;
+            latestId = id;
+          }
+        }
+
+        if (latestId) {
+          const uploadedRaw = localStorage.getItem('lakeside_uploaded_books_v1');
+          const uploaded = uploadedRaw ? JSON.parse(uploadedRaw) : [];
+          const foundUploaded = Array.isArray(uploaded)
+            ? uploaded.find((b) => b.id === latestId)
+            : null;
+
+          const titleEl = document.getElementById('continue-book-title');
+          const metaEl = document.getElementById('continue-book-meta');
+          const linkEl = document.getElementById('continue-book-link');
+          const progress = bookMeta[latestId]?.progress ?? 0;
+
+          if (foundUploaded && titleEl && metaEl && linkEl) {
+            titleEl.textContent = foundUploaded.title;
+            metaEl.textContent = `分类：${foundUploaded.category} · 当前进度：${progress}%`;
+            linkEl.setAttribute('href', `/read/local?id=${encodeURIComponent(foundUploaded.id)}`);
+          } else if (titleEl && metaEl && linkEl) {
+            metaEl.textContent = `最近阅读典籍（${latestId}）· 当前进度：${progress}%`;
+            linkEl.setAttribute('href', `/read/${encodeURIComponent(latestId)}`);
+          }
+        }
+      } catch (_) {}
+    })();
+  </script>
+</BaseLayout>

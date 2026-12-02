@@ -1,0 +1,167 @@
+.reader-stage {
+  --reader-bg: var(--bg-parchment-alt);
+  --reader-fg: var(--text-ink);
+  --reader-heading: var(--text-ink);
+  --reader-accent: var(--accent-gold);
+  --reader-border: var(--border-silk);
+  --reader-font: "Noto Serif SC", "Songti SC", Georgia, serif;
+  --reader-line-height: 1.85;
+  --reader-max-width: 52rem;
+  background-color: var(--reader-bg);
+  color: var(--reader-fg);
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+.reader-stage[data-book-theme="classical-library"] {
+  --reader-bg: #e9ddc5;
+  --reader-fg: #46382b;
+  --reader-heading: #3b2b1a;
+  --reader-accent: #b68d40;
+  --reader-border: rgba(182, 141, 64, 0.55);
+  --reader-font: "Songti SC", "STSong", "Noto Serif SC", serif;
+}
+
+.reader-stage[data-book-theme="classical-library"] .reader-prose h1,
+.reader-stage[data-book-theme="classical-library"] .reader-prose h2,
+.reader-stage[data-book-theme="classical-library"] .reader-prose h3 {
+  font-family: var(--reader-font);
+  color: var(--reader-heading);
+  border-bottom: 1px solid var(--reader-accent);
+  padding-bottom: 0.35rem;
+  counter-increment: classical-sec;
+}
+
+.reader-stage[data-book-theme="classical-library"] .reader-prose h2::before {
+  content: "第 " counter(classical-sec, cjk-ideographic) " 节 · ";
+  color: var(--reader-accent);
+  font-weight: 600;
+}
+
+.reader-stage[data-book-theme="classical-library"] .reader-prose {
+  counter-reset: classical-sec;
+}
+
+.reader-stage[data-book-theme="modern-ivory"] {
+  --reader-bg: #f7f3e9;
+  --reader-fg: #39372f;
+  --reader-heading: #2a2822;
+  --reader-accent: #8c6d3f;
+  --reader-border: rgba(57, 55, 47, 0.16);
+  --reader-font: "Songti SC", "STSong", "Noto Serif SC", serif;
+  --reader-line-height: 1.9;
+  --reader-max-width: 40rem;
+}
+
+.reader-stage[data-book-theme="modern-ivory"] .reader-prose h1,
+.reader-stage[data-book-theme="modern-ivory"] .reader-prose h2,
+.reader-stage[data-book-theme="modern-ivory"] .reader-prose h3 {
+  font-family: "Songti SC", "STSong", "Noto Serif SC", serif;
+  color: var(--reader-heading);
+}
+
+.reader-stage[data-book-theme="detective-inkwood"] {
+  --reader-bg: #18251f;
+  --reader-fg: #d9d6c8;
+  --reader-heading: #ebd49a;
+  --reader-accent: #ebd49a;
+  --reader-border: rgba(235, 212, 154, 0.25);
+  --reader-font: "Noto Serif SC", "PingFang SC", serif;
+}
+
+.reader-stage[data-book-theme="detective-inkwood"] .reader-prose h1,
+.reader-stage[data-book-theme="detective-inkwood"] .reader-prose h2,
+.reader-stage[data-book-theme="detective-inkwood"] .reader-prose h3 {
+  color: #ebd49a;
+}
+
+.reader-stage[data-book-theme="military-minimal"] {
+  --reader-bg: #fcfaf5;
+  --reader-fg: #2f2f2f;
+  --reader-heading: #1f1f1f;
+  --reader-accent: #4a5568;
+  --reader-border: rgba(47, 47, 47, 0.12);
+  --reader-font: "PingFang SC", "Noto Sans SC", sans-serif;
+}
+
+.reader-stage[data-book-theme="sage-forest"] {
+  --reader-bg: #e5ebd9;
+  --reader-fg: #354437;
+  --reader-heading: #304b38;
+  --reader-accent: #b59a62;
+  --reader-border: rgba(181, 154, 98, 0.45);
+  --reader-font: "Noto Serif SC", "PingFang SC", serif;
+}
+
+.reader-stage[data-book-theme="sage-forest"] .reader-prose h1,
+.reader-stage[data-book-theme="sage-forest"] .reader-prose h2,
+.reader-stage[data-book-theme="sage-forest"] .reader-prose h3 {
+  color: #304b38;
+  border-bottom: 1px solid rgba(181, 154, 98, 0.45);
+  padding-bottom: 0.25rem;
+}
+
+.reader-prose {
+  font-family: var(--reader-font);
+  color: var(--reader-fg);
+  line-height: var(--reader-line-height);
+  max-width: 100%;
+}
+
+.reader-prose p {
+  text-indent: 2em;
+  margin-bottom: 1.05em;
+}
+
+.reader-prose h1 {
+  font-size: 1.65em;
+  font-weight: 700;
+  margin: 0.5em 0 0.8em;
+}
+
+.reader-prose h2 {
+  font-size: 1.3em;
+  font-weight: 600;
+  margin: 1.5em 0 0.7em;
+}
+
+.reader-prose h3 {
+  font-size: 1.1em;
+  font-weight: 600;
+  margin: 1.2em 0 0.5em;
+}
+
+.reader-prose blockquote {
+  border-left: 3px solid var(--reader-accent);
+  padding-left: 1rem;
+  margin: 1.1em 0;
+  opacity: 0.9;
+}
+
+.reader-prose blockquote p {
+  text-indent: 0;
+}
+
+.reader-columns-two {
+  column-count: 2;
+  column-gap: 3rem;
+  column-rule: 1px solid var(--reader-border);
+}
+
+@media (max-width: 768px) {
+  .reader-columns-two {
+    column-count: 1;
+    column-gap: 1.25rem;
+    column-rule: none;
+  }
+}
+
+.reader-immersive-hidden .reader-chrome {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-6px);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.reader-chrome {
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}

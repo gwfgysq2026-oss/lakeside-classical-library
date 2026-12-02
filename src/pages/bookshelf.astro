@@ -1,0 +1,317 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+const builtinBooks = await getCollection('books');
+const serializedBuiltin = builtinBooks.map((b) => ({
+  id: b.slug,
+  title: b.data.title,
+  category: b.data.category,
+  description: b.data.description,
+  href: `/read/${b.slug}`,
+  coverUrl: b.data.cover || '',
+}));
+---
+
+<BaseLayout title="我的书架" subtitle="3D Bookshelf · 状态分组、自定义分类、拖拽排序与折叠">
+  <style>
+    .shelf-3d-grid {
+      perspective: 1100px;
+    }
+    .book-3d-card {
+      transform-style: preserve-3d;
+      transition: transform 0.28s ease, box-shadow 0.28s ease;
+    }
+    .book-3d-card:hover {
+      transform: translateY(-6px) rotateY(-8deg);
+      box-shadow: -8px 14px 24px -10px var(--shadow-study);
+    }
+    .book-3d-spine {
+      width: 10px;
+      background: linear-gradient(90deg, rgba(0, 0, 0, 0.22), rgba(255, 255, 255, 0.14));
+    }
+    .group-body.is-collapsed {
+      display: none;
+    }
+  </style>
+
+  <section class="mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+    <div>
+      <h1 class="font-serifClassic text-2xl font-semibold">
+        我的 3D 书架 <span class="text-sm font-normal" style="color: var(--text-ink-muted);">/ 3D Bookshelf</span>
+      </h1>
+      <p class="text-xs mt-1" style="color: var(--text-ink-muted);">
+        支持「正在阅读 / 已读完 / 想读」默认分组、自定义书架、拖拽排序（SortableJS）与折叠/展开。
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <input
+        id="new-shelf-name-input"
+        type="text"
+        placeholder="新自定义书架名称..."
+        class="px-3 py-2 rounded-lg border text-xs outline-none"
+        style="background-color: var(--bg-surface); border-color: var(--border-silk); color: var(--text-ink);"
+      />
+      <button
+        id="add-custom-shelf-btn"
+        type="button"
+        class="px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer"
+        style="background-color: var(--accent-lake); color: var(--text-rice);"
+      >
+        + 新建自定义分类
+      </button>
+    </div>
+  </section>
+
+  <div id="bookshelf-groups-container" class="space-y-6"></div>
+
+  <script id="shelf-builtin-data" type="application/json" set:html={JSON.stringify(serializedBuiltin)}></script>
+
+  <script>
+    import Sortable from 'sortablejs';
+    import {
+      getCoverFromIndexedDB,
+      loadPrefs,
+      loadUploadedBooks,
+      savePrefs,
+      type ReadingStatus,
+    } from '../utils/storage';
+
+    const builtinList = JSON.parse(
+      document.getElementById('shelf-builtin-data')?.textContent || '[]'
+    );
+    const containerEl = document.getElementById('bookshelf-groups-container')!;
+    const newShelfInput = document.getElementById('new-shelf-name-input') as HTMLInputElement;
+    const addShelfBtn = document.getElementById('add-custom-shelf-btn')!;
+
+    interface ShelfSection {
+      id: string;
+      title: string;
+      subtitle: string;
+      bookIds: string[];
+      isCustom?: boolean;
+    }
+
+    function escapeHtml(s: string): string {
+      return s
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    async function renderBookshelf() {
+      const prefs = loadPrefs();
+      const uploaded = loadUploadedBooks().map((u) => ({
+        ...u,
+        href: `/read/local?id=${encodeURIComponent(u.id)}`,
+        coverUrl: u.coverDataUrl || '',
+        isUploaded: true,
+      }));
+
+      const allBooks = [...uploaded, ...builtinList];
+      const bookMap = new Map(allBooks.map((b) => [b.id, b]));
+
+      const byStatus: Record<ReadingStatus, string[]> = {
+        reading: [],
+        completed: [],
+        want: [],
+      };
+
+      for (const b of allBooks) {
+        const st: ReadingStatus = prefs.bookMeta[b.id]?.status || 'want';
+        byStatus[st].push(b.id);
+      }
+
+      const sections: ShelfSection[] = [
+        { id: 'status-reading', title: '正在阅读', subtitle: 'Reading Now', bookIds: byStatus.reading },
+        { id: 'status-completed', title: '已读完', subtitle: 'Completed', bookIds: byStatus.completed },
+        { id: 'status-want', title: '想读', subtitle: 'Want to Read', bookIds: byStatus.want },
+        ...(prefs.customShelves || []).map((cs) => ({
+          id: cs.id,
+          title: cs.name,
+          subtitle: 'Custom Shelf',
+          bookIds: cs.bookIds || [],
+          isCustom: true,
+        })),
+      ];
+
+      const collapsedSet = new Set(prefs.collapsedGroups || []);
+
+      const htmlParts = await Promise.all(
+        sections.map(async (sec) => {
+          const isCollapsed = collapsedSet.has(sec.id);
+          const cards = await Promise.all(
+            sec.bookIds
+              .map((id) => bookMap.get(id))
+              .filter(Boolean)
+              .map(async (book: any) => {
+                const meta = prefs.bookMeta[book.id] || { progress: 0, lastReadAt: '' };
+                let cover = book.coverUrl || '';
+                if (book.isUploaded) {
+                  const idb = await getCoverFromIndexedDB(book.id);
+                  if (idb) cover = idb;
+                }
+                const lastReadText = meta.lastReadAt
+                  ? `最近：${meta.lastReadAt.slice(0, 10)}`
+                  : '尚未阅读';
+
+                return `
+                  <div
+                    data-book-id="${escapeHtml(book.id)}"
+                    class="book-3d-card w-36 sm:w-40 rounded-xl border overflow-hidden flex flex-col justify-between cursor-grab active:cursor-grabbing"
+                    style="background-color: var(--bg-surface); border-color: var(--accent-gold);"
+                  >
+                    <div class="flex h-44">
+                      <div class="book-3d-spine shrink-0"></div>
+                      <a href="${escapeHtml(book.href)}" class="flex-1 p-2 flex flex-col justify-between overflow-hidden">
+                        ${
+                          cover
+                            ? `<img src="${cover}" alt="${escapeHtml(book.title)}" class="w-full h-28 object-cover rounded" />`
+                            : `<div class="h-28 rounded p-2 flex items-center justify-center text-center font-serifClassic text-xs font-semibold" style="background-color: var(--accent-gold-soft);">${escapeHtml(book.title)}</div>`
+                        }
+                        <div class="mt-1">
+                          <div class="font-serifClassic font-semibold text-xs truncate">${escapeHtml(book.title)}</div>
+                          <div class="text-[10px]" style="color: var(--text-ink-muted);">${escapeHtml(book.category)}</div>
+                        </div>
+                      </a>
+                    </div>
+                    <div class="px-2.5 py-2 border-t text-[10px] space-y-1" style="border-color: var(--border-silk); background-color: var(--bg-parchment);">
+                      <div class="flex justify-between">
+                        <span>进度 ${meta.progress || 0}%</span>
+                        <span class="truncate ml-1" style="color: var(--text-ink-muted);">${lastReadText}</span>
+                      </div>
+                      <div class="w-full h-1 rounded-full overflow-hidden" style="background-color: var(--accent-gold-soft);">
+                        <div class="h-full" style="width: ${meta.progress || 0}%; background-color: var(--accent-lake);"></div>
+                      </div>
+                    </div>
+                  </div>
+                `;
+              })
+          );
+
+          return `
+            <section class="rounded-2xl p-4 border" style="background-color: var(--bg-parchment-alt); border-color: var(--border-silk);">
+              <div class="flex items-center justify-between gap-2 pb-3 border-b" style="border-color: var(--border-silk);">
+                <button
+                  type="button"
+                  data-toggle-group="${escapeHtml(sec.id)}"
+                  class="flex items-center gap-2 text-left cursor-pointer"
+                >
+                  <span class="text-xs px-2 py-0.5 rounded" style="background-color: var(--accent-gold-soft);">
+                    ${isCollapsed ? '展开 +' : '折叠 −'}
+                  </span>
+                  <span class="font-serifClassic font-semibold text-base">${escapeHtml(sec.title)}</span>
+                  <span class="text-xs" style="color: var(--text-ink-muted);">/ ${escapeHtml(sec.subtitle)} (${sec.bookIds.length})</span>
+                </button>
+                ${
+                  sec.isCustom
+                    ? `<button type="button" data-remove-shelf="${escapeHtml(sec.id)}" class="text-xs text-[#9e3b33] cursor-pointer">删除自定义架</button>`
+                    : ''
+                }
+              </div>
+
+              <div
+                data-shelf-group-id="${escapeHtml(sec.id)}"
+                class="group-body shelf-3d-grid pt-4 flex flex-wrap gap-4 min-h-[120px] ${isCollapsed ? 'is-collapsed' : ''}"
+              >
+                ${
+                  cards.length > 0
+                    ? cards.join('')
+                    : `<p class="text-xs py-6" style="color: var(--text-ink-muted);">该分组暂无书籍，可拖动其他书册至此排序或前往“我的藏书”调整状态。</p>`
+                }
+              </div>
+            </section>
+          `;
+        })
+      );
+
+      containerEl.innerHTML = htmlParts.join('');
+
+      containerEl.querySelectorAll('[data-toggle-group]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const gid = btn.getAttribute('data-toggle-group');
+          if (!gid) return;
+          const latest = loadPrefs();
+          const set = new Set(latest.collapsedGroups || []);
+          if (set.has(gid)) set.delete(gid);
+          else set.add(gid);
+          latest.collapsedGroups = Array.from(set);
+          savePrefs(latest);
+          renderBookshelf();
+        });
+      });
+
+      containerEl.querySelectorAll('[data-remove-shelf]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const sid = btn.getAttribute('data-remove-shelf');
+          if (!sid) return;
+          const latest = loadPrefs();
+          latest.customShelves = (latest.customShelves || []).filter((s) => s.id !== sid);
+          savePrefs(latest);
+          renderBookshelf();
+        });
+      });
+
+      containerEl.querySelectorAll('[data-shelf-group-id]').forEach((el) => {
+        const groupEl = el as HTMLElement;
+        const gid = groupEl.getAttribute('data-shelf-group-id') || '';
+        Sortable.create(groupEl, {
+          group: 'lakeside-3d-shelf',
+          animation: 180,
+          onEnd: () => {
+            const orderedIds = Array.from(groupEl.querySelectorAll('[data-book-id]'))
+              .map((node) => node.getAttribute('data-book-id') || '')
+              .filter(Boolean);
+
+            const latest = loadPrefs();
+            if (gid.startsWith('custom-')) {
+              latest.customShelves = (latest.customShelves || []).map((cs) =>
+                cs.id === gid ? { ...cs, bookIds: orderedIds } : cs
+              );
+            } else if (gid === 'status-reading' || gid === 'status-completed' || gid === 'status-want') {
+              const mappedStatus: ReadingStatus =
+                gid === 'status-reading'
+                  ? 'reading'
+                  : gid === 'status-completed'
+                    ? 'completed'
+                    : 'want';
+              orderedIds.forEach((bid) => {
+                const prev = latest.bookMeta[bid] || { rating: 0, progress: 0 };
+                let nextProgress = prev.progress || 0;
+                if (mappedStatus === 'completed' && nextProgress < 100) nextProgress = 100;
+                if (mappedStatus === 'want') nextProgress = 0;
+                if (mappedStatus === 'reading' && nextProgress >= 100) nextProgress = 50;
+
+                latest.bookMeta[bid] = {
+                  ...prev,
+                  status: mappedStatus,
+                  progress: nextProgress,
+                };
+              });
+            }
+            savePrefs(latest);
+          },
+        });
+      });
+    }
+
+    addShelfBtn.addEventListener('click', () => {
+      const name = newShelfInput.value.trim();
+      if (!name) return;
+      const latest = loadPrefs();
+      latest.customShelves = latest.customShelves || [];
+      latest.customShelves.push({
+        id: `custom-${Date.now()}`,
+        name,
+        bookIds: [],
+      });
+      savePrefs(latest);
+      newShelfInput.value = '';
+      renderBookshelf();
+    });
+
+    renderBookshelf();
+  </script>
+</BaseLayout>

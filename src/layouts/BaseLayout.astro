@@ -1,0 +1,209 @@
+---
+import '../styles/global.css';
+import CloudBorderSvg from '../components/common/CloudBorderSvg.astro';
+import { COPYRIGHT_DISCLAIMER_MAIN } from '../utils/constants';
+
+interface Props {
+  title: string;
+  subtitle?: string;
+}
+
+const { title, subtitle = 'Lakeside & Classical Study Digital Library' } = Astro.props;
+
+const navItems = [
+  { href: '/', zh: '首页', en: 'Home' },
+  { href: '/collection', zh: '我的藏书', en: 'Collection' },
+  { href: '/bookshelf', zh: '我的书架', en: 'Bookshelf' },
+  { href: '/notes', zh: '我的笔记', en: 'Notes' },
+  { href: '/highlights', zh: '摘录批注', en: 'Highlights' },
+  { href: '/stats', zh: '阅读统计', en: 'Stats' },
+  { href: '/search', zh: '检索', en: 'Search' },
+  { href: '/about', zh: '关于我的', en: 'About' },
+];
+
+const pathname = Astro.url.pathname.replace(/\/+$/, '') || '/';
+---
+
+<!doctype html>
+<html lang="zh-CN" data-global-theme="day">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title}｜湖畔古典书房</title>
+    <meta name="description" content={subtitle} />
+    <script is:inline>
+      (function () {
+        try {
+          const raw = localStorage.getItem('lakeside_library_prefs_v1');
+          const prefs = raw ? JSON.parse(raw) : {};
+          const mode = prefs.globalTheme || 'day';
+          document.documentElement.setAttribute('data-global-theme', mode);
+        } catch (_) {
+          document.documentElement.setAttribute('data-global-theme', 'day');
+        }
+      })();
+    </script>
+  </head>
+  <body class="parchment-texture antialiased selection:bg-[var(--accent-gold-soft)]">
+    <div
+      class="border-b px-4 py-2 text-xs text-center"
+      style="background-color: var(--bg-parchment-alt); border-color: var(--border-silk); color: var(--text-ink-muted);"
+    >
+      <span>【声明 Notice】{COPYRIGHT_DISCLAIMER_MAIN}</span>
+    </div>
+
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-5">
+      <div class="cloud-scroll-frame rounded-2xl p-4 sm:p-7 relative overflow-hidden">
+        <CloudBorderSvg variant="corner" class="top-2 left-2 absolute" />
+        <CloudBorderSvg variant="corner" class="top-2 right-2 absolute -scale-x-100" />
+        <CloudBorderSvg variant="corner" class="bottom-2 left-2 absolute -scale-y-100" />
+        <CloudBorderSvg variant="corner" class="bottom-2 right-2 absolute scale-[-1]" />
+
+        <header class="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-4 border-b" style="border-color: var(--border-silk);">
+          <div>
+            <a href="/" class="group inline-flex items-baseline gap-3">
+              <span class="font-serifClassic text-2xl sm:text-3xl font-semibold tracking-wide" style="color: var(--text-ink);">
+                清新湖畔 · 古典书房
+              </span>
+              <span class="text-xs uppercase tracking-widest" style="color: var(--accent-lake);">
+                Lakeside Classical Study
+              </span>
+            </a>
+            <p class="text-xs mt-1" style="color: var(--text-ink-muted);">
+              个人数字图书馆 · 仅限无版权文献个人学习与阅读 · Personal Digital Library
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="主题模式切换 Theme Switcher">
+            <button
+              type="button"
+              data-theme-btn="day"
+              class="theme-switch-btn px-3 py-1.5 rounded-lg text-xs border transition cursor-pointer"
+              style="border-color: var(--border-silk);"
+            >
+              <span class="bilingual-label">
+                <span>日间羊皮纸</span>
+                <span class="bilingual-en">Day Parchment</span>
+              </span>
+            </button>
+            <button
+              type="button"
+              data-theme-btn="night"
+              class="theme-switch-btn px-3 py-1.5 rounded-lg text-xs border transition cursor-pointer"
+              style="border-color: var(--border-silk);"
+            >
+              <span class="bilingual-label">
+                <span>夜间模式</span>
+                <span class="bilingual-en">Night Mode</span>
+              </span>
+            </button>
+            <button
+              type="button"
+              data-theme-btn="eye-care"
+              class="theme-switch-btn px-3 py-1.5 rounded-lg text-xs border transition cursor-pointer"
+              style="border-color: var(--border-silk);"
+            >
+              <span class="bilingual-label">
+                <span>夜间护眼</span>
+                <span class="bilingual-en">Eye Care</span>
+              </span>
+            </button>
+          </div>
+        </header>
+
+        <nav aria-label="主导航 Main Navigation" class="relative z-10 flex flex-wrap items-center gap-2 py-3.5 border-b" style="border-color: var(--border-silk);">
+          {
+            navItems.map((item) => {
+              const targetPath = item.href.replace(/\/+$/, '') || '/';
+              const isActive =
+                targetPath === '/'
+                  ? pathname === '/'
+                  : pathname === targetPath || pathname.startsWith(`${targetPath}/`);
+              return (
+                <a
+                  href={item.href}
+                  class:list={[
+                    'px-3.5 py-1.5 rounded-lg border text-sm transition',
+                    isActive ? 'font-semibold' : 'hover:opacity-90',
+                  ]}
+                  style={
+                    isActive
+                      ? 'background-color: var(--accent-gold-soft); border-color: var(--accent-gold); color: var(--text-ink);'
+                      : 'background-color: var(--bg-parchment-alt); border-color: var(--border-silk); color: var(--text-ink);'
+                  }
+                >
+                  <span class="bilingual-label">
+                    <span>{item.zh}</span>
+                    <span class="bilingual-en">{item.en}</span>
+                  </span>
+                </a>
+              );
+            })
+          }
+        </nav>
+
+        <main class="relative z-10 pt-6">
+          <slot />
+        </main>
+
+        <CloudBorderSvg variant="divider" class="mt-10" />
+
+        <footer class="relative z-10 pt-3 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs" style="color: var(--text-ink-muted);">
+          <div>
+            <span>清新湖畔·古典书房 · </span>
+            <a href="/about" class="underline decoration-[var(--accent-gold)]">www.daifq.ccwu.cc</a>
+          </div>
+          <div>{COPYRIGHT_DISCLAIMER_MAIN}</div>
+        </footer>
+      </div>
+    </div>
+
+    <script is:inline>
+      (function () {
+        const STORAGE_KEY = 'lakeside_library_prefs_v1';
+
+        function readPrefs() {
+          try {
+            return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+          } catch (_) {
+            return {};
+          }
+        }
+
+        function writePrefs(next) {
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+          } catch (_) {}
+        }
+
+        function syncButtons(mode) {
+          document.querySelectorAll('[data-theme-btn]').forEach((btn) => {
+            const active = btn.getAttribute('data-theme-btn') === mode;
+            btn.style.backgroundColor = active ? 'var(--accent-lake)' : 'var(--bg-parchment-alt)';
+            btn.style.color = active ? 'var(--text-rice)' : 'var(--text-ink)';
+            btn.style.borderColor = active ? 'var(--accent-lake)' : 'var(--border-silk)';
+          });
+        }
+
+        function applyMode(mode) {
+          document.documentElement.setAttribute('data-global-theme', mode);
+          const prefs = readPrefs();
+          prefs.globalTheme = mode;
+          writePrefs(prefs);
+          syncButtons(mode);
+          window.dispatchEvent(new CustomEvent('lakeside:theme-change', { detail: { mode } }));
+        }
+
+        const initialMode = document.documentElement.getAttribute('data-global-theme') || 'day';
+        syncButtons(initialMode);
+
+        document.querySelectorAll('[data-theme-btn]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const targetMode = btn.getAttribute('data-theme-btn');
+            if (targetMode) applyMode(targetMode);
+          });
+        });
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,306 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="我的笔记" subtitle="Rich Text Reading Notes · Tiptap编辑器、标签、全文搜索与导出">
+  <section class="mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+    <div>
+      <h1 class="font-serifClassic text-2xl font-semibold">
+        我的读书笔记 <span class="text-sm font-normal" style="color: var(--text-ink-muted);">/ Reading Notes</span>
+      </h1>
+      <p class="text-xs mt-1" style="color: var(--text-ink-muted);">
+        支持富文本排版（Tiptap）、多标签管理、全文搜索与一键导出。
+      </p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <button id="export-notes-md-btn" type="button" class="px-3.5 py-2 rounded-lg border text-xs cursor-pointer" style="border-color: var(--accent-gold); background-color: var(--bg-surface);">
+        导出全部笔记 (.md)
+      </button>
+      <button id="export-notes-json-btn" type="button" class="px-3.5 py-2 rounded-lg border text-xs cursor-pointer" style="border-color: var(--border-silk); background-color: var(--bg-surface);">
+        导出备份 (.json)
+      </button>
+    </div>
+  </section>
+
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <section class="lg:col-span-7 rounded-2xl p-5 border space-y-4" style="background-color: var(--bg-parchment-alt); border-color: var(--border-silk);">
+      <h2 class="font-serifClassic text-lg font-semibold">撰写 / 编辑笔记</h2>
+
+      <input
+        id="note-title-input"
+        type="text"
+        placeholder="笔记标题（如：读《史记·伯夷列传》有感）..."
+        class="w-full px-3.5 py-2 rounded-lg border text-sm outline-none"
+        style="background-color: var(--bg-surface); border-color: var(--border-silk); color: var(--text-ink);"
+      />
+
+      <input
+        id="note-tags-input"
+        type="text"
+        placeholder="标签（逗号或空格分隔，如：史记, 操守, 湖畔随笔）"
+        class="w-full px-3.5 py-2 rounded-lg border text-xs outline-none"
+        style="background-color: var(--bg-surface); border-color: var(--border-silk); color: var(--text-ink);"
+      />
+
+      <div id="tiptap-toolbar" class="flex flex-wrap gap-1.5 text-xs">
+        <button type="button" data-cmd="bold" class="px-2.5 py-1 rounded border cursor-pointer" style="border-color: var(--border-silk); background-color: var(--bg-surface);">加粗 B</button>
+        <button type="button" data-cmd="italic" class="px-2.5 py-1 rounded border cursor-pointer" style="border-color: var(--border-silk); background-color: var(--bg-surface);">斜体 I</button>
+        <button type="button" data-cmd="h2" class="px-2.5 py-1 rounded border cursor-pointer" style="border-color: var(--border-silk); background-color: var(--bg-surface);">小标题 H2</button>
+        <button type="button" data-cmd="blockquote" class="px-2.5 py-1 rounded border cursor-pointer" style="border-color: var(--border-silk); background-color: var(--bg-surface);">引用块</button>
+        <button type="button" data-cmd="bulletList" class="px-2.5 py-1 rounded border cursor-pointer" style="border-color: var(--border-silk); background-color: var(--bg-surface);">无序列表</button>
+        <button type="button" data-cmd="undo" class="px-2.5 py-1 rounded border cursor-pointer" style="border-color: var(--border-silk); background-color: var(--bg-surface);">撤销</button>
+      </div>
+
+      <div
+        id="tiptap-editor-mount"
+        class="min-h-[220px] p-4 rounded-xl border text-sm leading-relaxed outline-none"
+        style="background-color: var(--bg-surface); border-color: var(--border-silk); color: var(--text-ink);"
+      ></div>
+
+      <div class="flex items-center justify-between pt-1">
+        <span id="note-status-msg" class="text-xs" style="color: var(--accent-lake);"></span>
+        <div class="flex gap-2">
+          <button id="reset-note-form-btn" type="button" class="px-3.5 py-2 rounded-lg border text-xs cursor-pointer" style="border-color: var(--border-silk);">
+            清空新写
+          </button>
+          <button id="save-note-btn" type="button" class="px-5 py-2 rounded-lg text-xs font-semibold cursor-pointer" style="background-color: var(--accent-lake); color: var(--text-rice);">
+            保存笔记
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section class="lg:col-span-5 rounded-2xl p-5 border space-y-4" style="background-color: var(--bg-parchment-alt); border-color: var(--border-silk);">
+      <h2 class="font-serifClassic text-lg font-semibold">笔记检索与归档</h2>
+
+      <input
+        id="note-search-input"
+        type="search"
+        placeholder="全文搜索标题、正文或标签..."
+        class="w-full px-3.5 py-2 rounded-lg border text-xs outline-none"
+        style="background-color: var(--bg-surface); border-color: var(--border-silk); color: var(--text-ink);"
+      />
+
+      <div id="note-tag-filter-bar" class="flex flex-wrap gap-1.5 text-xs"></div>
+
+      <div id="notes-list-container" class="space-y-3 max-h-[460px] overflow-y-auto pr-1"></div>
+    </section>
+  </div>
+
+  <script>
+    import { Editor } from '@tiptap/core';
+    import StarterKit from '@tiptap/starter-kit';
+    import { loadNotes, saveNotes, type ReadingNoteItem } from '../utils/storage';
+
+    const titleInput = document.getElementById('note-title-input') as HTMLInputElement;
+    const tagsInput = document.getElementById('note-tags-input') as HTMLInputElement;
+    const searchInput = document.getElementById('note-search-input') as HTMLInputElement;
+    const listContainer = document.getElementById('notes-list-container')!;
+    const tagFilterBar = document.getElementById('note-tag-filter-bar')!;
+    const statusMsg = document.getElementById('note-status-msg')!;
+
+    let editingNoteId: string | null = null;
+    let activeTagFilter = 'ALL';
+
+    const editor = new Editor({
+      element: document.getElementById('tiptap-editor-mount')!,
+      extensions: [StarterKit],
+      content: '<p>在此写下你的湖畔读书札记……</p>',
+    });
+
+    document.querySelectorAll('#tiptap-toolbar [data-cmd]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const cmd = btn.getAttribute('data-cmd');
+        const chain = editor.chain().focus();
+        if (cmd === 'bold') chain.toggleBold().run();
+        else if (cmd === 'italic') chain.toggleItalic().run();
+        else if (cmd === 'h2') chain.toggleHeading({ level: 2 }).run();
+        else if (cmd === 'blockquote') chain.toggleBlockquote().run();
+        else if (cmd === 'bulletList') chain.toggleBulletList().run();
+        else if (cmd === 'undo') chain.undo().run();
+      });
+    });
+
+    function escapeHtml(s: string): string {
+      return s
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderNotesAndTags() {
+      const notes = loadNotes();
+      const allTags = Array.from(new Set(notes.flatMap((n) => n.tags || [])));
+
+      tagFilterBar.innerHTML = [
+        `<button type="button" data-filter-tag="ALL" class="px-2.5 py-1 rounded-full border cursor-pointer" style="border-color: var(--border-silk); background-color: ${
+          activeTagFilter === 'ALL' ? 'var(--accent-gold)' : 'var(--bg-surface)'
+        }; color: ${activeTagFilter === 'ALL' ? 'var(--text-rice)' : 'var(--text-ink)'};">全部标签</button>`,
+        ...allTags.map(
+          (t) =>
+            `<button type="button" data-filter-tag="${escapeHtml(t)}" class="px-2.5 py-1 rounded-full border cursor-pointer" style="border-color: var(--border-silk); background-color: ${
+              activeTagFilter === t ? 'var(--accent-gold)' : 'var(--bg-surface)'
+            }; color: ${activeTagFilter === t ? 'var(--text-rice)' : 'var(--text-ink)'};">#${escapeHtml(t)}</button>`
+        ),
+      ].join('');
+
+      tagFilterBar.querySelectorAll('[data-filter-tag]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeTagFilter = btn.getAttribute('data-filter-tag') || 'ALL';
+          renderNotesAndTags();
+        });
+      });
+
+      const q = searchInput.value.trim().toLowerCase();
+      const filtered = notes.filter((n) => {
+        if (activeTagFilter !== 'ALL' && !(n.tags || []).includes(activeTagFilter)) return false;
+        if (!q) return true;
+        return (
+          n.title.toLowerCase().includes(q) ||
+          n.plainText.toLowerCase().includes(q) ||
+          (n.tags || []).some((tag) => tag.toLowerCase().includes(q))
+        );
+      });
+
+      if (filtered.length === 0) {
+        listContainer.innerHTML = `<p class="text-xs py-6 text-center" style="color: var(--text-ink-muted);">暂无匹配的读书笔记。</p>`;
+        return;
+      }
+
+      listContainer.innerHTML = filtered
+        .map(
+          (n) => `
+          <article class="rounded-xl p-3.5 border space-y-2" style="background-color: var(--bg-surface); border-color: var(--border-silk);">
+            <div class="flex items-start justify-between gap-2">
+              <h3 class="font-serifClassic font-semibold text-sm">${escapeHtml(n.title)}</h3>
+              <span class="text-[11px] shrink-0" style="color: var(--text-ink-muted);">${n.updatedAt.slice(0, 10)}</span>
+            </div>
+            <p class="text-xs line-clamp-3" style="color: var(--text-ink-muted);">${escapeHtml(n.plainText)}</p>
+            <div class="flex flex-wrap gap-1">
+              ${(n.tags || []).map((t) => `<span class="text-[10px] px-2 py-0.5 rounded" style="background-color: var(--accent-gold-soft);">#${escapeHtml(t)}</span>`).join('')}
+            </div>
+            <div class="flex justify-end gap-2 pt-1 text-xs">
+              <button type="button" data-edit-note="${escapeHtml(n.id)}" class="px-2.5 py-1 rounded border cursor-pointer" style="border-color: var(--border-silk);">编辑</button>
+              <button type="button" data-del-note="${escapeHtml(n.id)}" class="px-2.5 py-1 rounded border text-[#9e3b33] border-[#9e3b33]/40 cursor-pointer">删除</button>
+            </div>
+          </article>
+        `
+        )
+        .join('');
+
+      listContainer.querySelectorAll('[data-edit-note]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-edit-note');
+          const found = loadNotes().find((item) => item.id === id);
+          if (!found) return;
+          editingNoteId = found.id;
+          titleInput.value = found.title;
+          tagsInput.value = (found.tags || []).join(', ');
+          editor.commands.setContent(found.htmlContent || '<p></p>');
+          statusMsg.textContent = `正在编辑：《${found.title}》`;
+        });
+      });
+
+      listContainer.querySelectorAll('[data-del-note]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-del-note');
+          if (!id) return;
+          const next = loadNotes().filter((item) => item.id !== id);
+          saveNotes(next);
+          if (editingNoteId === id) {
+            editingNoteId = null;
+            titleInput.value = '';
+            tagsInput.value = '';
+            editor.commands.setContent('<p></p>');
+            statusMsg.textContent = '当前编辑的笔记已删除';
+          }
+          renderNotesAndTags();
+        });
+      });
+    }
+
+    document.getElementById('save-note-btn')?.addEventListener('click', () => {
+      const title = titleInput.value.trim() || `未命名笔记 ${new Date().toLocaleDateString()}`;
+      const tags = tagsInput.value
+        .split(/[,，\s]+/)
+        .map((t) => t.trim())
+        .filter(Boolean);
+      const htmlContent = editor.getHTML();
+      const plainText = editor.getText().trim();
+
+      const list = loadNotes();
+      if (editingNoteId) {
+        const idx = list.findIndex((x) => x.id === editingNoteId);
+        if (idx >= 0) {
+          list[idx] = {
+            ...list[idx],
+            title,
+            tags,
+            htmlContent,
+            plainText,
+            updatedAt: new Date().toISOString(),
+          };
+        }
+      } else {
+        const newItem: ReadingNoteItem = {
+          id: `note-${Date.now()}`,
+          title,
+          tags,
+          htmlContent,
+          plainText,
+          updatedAt: new Date().toISOString(),
+        };
+        list.unshift(newItem);
+      }
+
+      saveNotes(list);
+      editingNoteId = null;
+      titleInput.value = '';
+      tagsInput.value = '';
+      editor.commands.setContent('<p></p>');
+      statusMsg.textContent = '已保存到本地浏览器';
+      renderNotesAndTags();
+    });
+
+    document.getElementById('reset-note-form-btn')?.addEventListener('click', () => {
+      editingNoteId = null;
+      titleInput.value = '';
+      tagsInput.value = '';
+      editor.commands.setContent('<p></p>');
+      statusMsg.textContent = '已切换为新建笔记模式';
+    });
+
+    searchInput.addEventListener('input', renderNotesAndTags);
+
+    document.getElementById('export-notes-md-btn')?.addEventListener('click', () => {
+      const items = loadNotes();
+      const md = items
+        .map(
+          (n) =>
+            `# ${n.title}\n- 更新时间：${n.updatedAt.slice(0, 10)}\n- 标签：${(n.tags || []).join(', ')}\n\n${n.plainText}\n\n---\n`
+        )
+        .join('\n');
+      const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `湖畔读书笔记-${new Date().toISOString().slice(0, 10)}.md`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById('export-notes-json-btn')?.addEventListener('click', () => {
+      const json = JSON.stringify(loadNotes(), null, 2);
+      const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `湖畔读书笔记备份-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    renderNotesAndTags();
+  </script>
+</BaseLayout>

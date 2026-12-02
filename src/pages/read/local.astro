@@ -1,0 +1,639 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import '../../styles/reader-themes.css';
+---
+
+<BaseLayout title="本地典籍阅读器" subtitle="Local Uploaded Book Reader · 湖畔高级阅读器">
+  <div id="local-reader-mount" class="space-y-4">
+    <div
+      class="rounded-xl p-8 border text-center text-sm"
+      style="background-color: var(--bg-parchment-alt); border-color: var(--border-silk);"
+    >
+      正在加载本地上传典籍与阅读器工作台……
+    </div>
+  </div>
+
+  <script>
+    import { marked } from 'marked';
+    import { CATEGORY_META_MAP, type FixedCategory } from '../../utils/constants';
+    import { extractTocFromMarkdown } from '../../utils/parser';
+    import {
+      loadHighlights,
+      loadPrefs,
+      loadUploadedBooks,
+      saveHighlights,
+      savePrefs,
+      updateBookMeta,
+    } from '../../utils/storage';
+
+    const mountEl = document.getElementById('local-reader-mount')!;
+    const params = new URLSearchParams(window.location.search);
+    const bookId = params.get('id') || '';
+    const book = loadUploadedBooks().find((b) => b.id === bookId);
+
+    if (!book) {
+      mountEl.innerHTML = `
+        <div class="rounded-xl p-8 border text-center space-y-3" style="background-color: var(--bg-parchment-alt); border-color: var(--border-silk);">
+          <p class="font-serifClassic text-lg font-semibold">未找到对应的本地上传典籍</p>
+          <p class="text-xs" style="color: var(--text-ink-muted);">该图书可能尚未上传、已被删除，或当前浏览器尚未恢复备份。</p>
+          <a href="/collection" class="inline-block px-4 py-2 rounded-lg text-xs font-semibold" style="background-color: var(--accent-lake); color: var(--text-rice);">
+            返回我的藏书 · My Collection
+          </a>
+        </div>
+      `;
+    } else {
+      const category = book.category as FixedCategory;
+      const catMeta = CATEGORY_META_MAP[category] || CATEGORY_META_MAP['中国古典'];
+      const isMilitary = category === '军事文学';
+      const toc =
+        book.toc && book.toc.length > 0 ? book.toc : extractTocFromMarkdown(book.content || '');
+      const renderedHtml = marked.parse(book.content || '') as string;
+      const plainText = (book.content || '').replace(/[#>*_`~\-]/g, ' ');
+      const wordCount = book.wordCount || plainText.trim().length;
+
+      const tocHtml =
+        toc.length > 0
+          ? toc
+              .map(
+                (item) => `
+                <li style="padding-left: ${(item.level - 1) * 10}px;">
+                  <button
+                    type="button"
+                    data-toc-text="${escapeAttr(item.text)}"
+                    class="toc-jump-btn text-left hover:underline cursor-pointer"
+                    style="color: var(--text-ink);"
+                  >
+                    ${escapeHtml(item.text)}
+                  </button>
+                </li>
+              `
+              )
+              .join('')
+          : `<li style="color: var(--text-ink-muted);">本文档未检测到 # / ## / ### 标题，支持上下翻页与全文朗读。</li>`;
+
+      mountEl.innerHTML = `
+        <div class="rounded-xl p-3.5 border flex flex-wrap items-center justify-between gap-2 text-xs" style="background-color: var(--bg-parchment-alt); border-color: var(--border-silk);">
+          <span>本地藏书模式 · Local Book Reader</span>
+          <a href="/collection" class="underline" style="color: var(--accent-lake);">← 返回我的藏书</a>
+        </div>
+
+        <div
+          id="reader-root"
+          data-book-id="${escapeAttr(book.id)}"
+          data-book-title="${escapeAttr(book.title)}"
+          data-book-category="${escapeAttr(category)}"
+          data-default-theme="${escapeAttr(catMeta.themeCode)}"
+          data-is-military="${isMilitary ? '1' : '0'}"
+          class="space-y-4"
+        >
+          <div class="reader-chrome w-full h-2 rounded-full overflow-hidden border" style="background-color: var(--bg-parchment-alt); border-color: var(--border-silk);">
+            <div id="reading-progress-bar" class="h-full transition-all duration-200" style="width: 0%; background-color: var(--accent-lake);"></div>
+          </div>
+
+          <div class="reader-chrome rounded-xl p-3.5 border flex flex-wrap items-center justify-between gap-3" style="background-color: var(--bg-parchment-alt); border-color: var(--border-silk);">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2 text-xs" style="color: var(--text-ink-muted);">
+                <span class="px-2 py-0.5 rounded" style="background-color: var(--accent-gold-soft); color: var(--text-ink);">
+                  ${escapeHtml(catMeta.zh)} · ${escapeHtml(catMeta.themeLabelZh)}
+                </span>
+                <span>作者：${escapeHtml(book.author || '个人收录')}</span>
+                <span>约 ${wordCount} 字</span>
+                <span id="reading-progress-label" class="font-semibold" style="color: var(--accent-lake);">进度 0%</span>
+              </div>
+              <h1 class="font-serifClassic text-xl sm:text-2xl font-bold mt-1">${escapeHtml(book.title)}</h1>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border cursor-pointer" style="border-color: var(--border-silk); background-color: var(--bg-surface);">
+                <input id="follow-global-theme-toggle" type="checkbox" class="accent-[var(--accent-lake)]" />
+                <span>跟随全局三模式</span>
+              </label>
+
+              <button id="toggle-two-page-btn" type="button" class="px-3 py-1.5 rounded-lg border cursor-pointer" style="border-color: var(--border-silk); background-color: var(--bg-surface);">
+                当前：单页模式
+              </button>
+
+              <button id="toggle-toc-drawer-btn" type="button" class="px-3 py-1.5 rounded-lg border cursor-pointer" style="border-color: var(--border-silk); background-color: var(--bg-surface);">
+                目录 / 批注 / 朗读
+              </button>
+
+              ${
+                isMilitary
+                  ? `<button id="toggle-military-hud-btn" type="button" class="px-3 py-1.5 rounded-lg border cursor-pointer" style="border-color: var(--accent-gold); background-color: var(--accent-gold-soft);">显隐工具栏</button>`
+                  : ''
+              }
+            </div>
+          </div>
+
+          <div class="reader-chrome rounded-xl p-3 border grid grid-cols-1 md:grid-cols-2 gap-3 text-xs" style="background-color: var(--bg-parchment-alt); border-color: var(--border-silk);">
+            <div class="flex flex-wrap items-center gap-3">
+              <span class="font-semibold">排版 Typography：</span>
+              <label class="inline-flex items-center gap-1">
+                <span>字体</span>
+                <select id="reader-font-select" class="px-2 py-1 rounded border" style="background-color: var(--bg-surface); border-color: var(--border-silk); color: var(--text-ink);">
+                  <option value="default">分类默认</option>
+                  <option value='"Noto Serif SC", "Songti SC", serif'>思源宋体</option>
+                  <option value='"Songti SC", "STSong", serif'>华文宋体</option>
+                  <option value='"PingFang SC", "Microsoft YaHei", sans-serif'>现代黑体</option>
+                </select>
+              </label>
+
+              <label class="inline-flex items-center gap-1">
+                <span>字号</span>
+                <input id="reader-fontsize-range" type="range" min="15" max="26" value="18" class="w-20 accent-[var(--accent-lake)]" />
+                <span id="reader-fontsize-val">18px</span>
+              </label>
+
+              <label class="inline-flex items-center gap-1">
+                <span>行高</span>
+                <select id="reader-lineheight-select" class="px-2 py-1 rounded border" style="background-color: var(--bg-surface); border-color: var(--border-silk); color: var(--text-ink);">
+                  <option value="1.65">1.65</option>
+                  <option value="1.85" selected>1.85</option>
+                  <option value="1.9">1.90（纸质书）</option>
+                  <option value="2.1">2.10</option>
+                </select>
+              </label>
+
+              <label class="inline-flex items-center gap-1">
+                <span>版宽</span>
+                <select id="reader-width-select" class="px-2 py-1 rounded border" style="background-color: var(--bg-surface); border-color: var(--border-silk); color: var(--text-ink);">
+                  <option value="narrow">窄栏</option>
+                  <option value="medium" selected>适中</option>
+                  <option value="wide">宽栏</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-semibold">语音朗读 TTS：</span>
+              <select id="tts-voice-select" class="max-w-[140px] px-2 py-1 rounded border" style="background-color: var(--bg-surface); border-color: var(--border-silk); color: var(--text-ink);">
+                <option value="">默认中文语音</option>
+              </select>
+
+              <label class="inline-flex items-center gap-1">
+                <span>语速</span>
+                <select id="tts-rate-select" class="px-1.5 py-1 rounded border" style="background-color: var(--bg-surface); border-color: var(--border-silk); color: var(--text-ink);">
+                  <option value="0.8">0.8x</option>
+                  <option value="1" selected>1.0x</option>
+                  <option value="1.2">1.2x</option>
+                  <option value="1.5">1.5x</option>
+                </select>
+              </label>
+
+              <label class="inline-flex items-center gap-1">
+                <span>定时</span>
+                <select id="tts-timer-select" class="px-1.5 py-1 rounded border" style="background-color: var(--bg-surface); border-color: var(--border-silk); color: var(--text-ink);">
+                  <option value="0">不定时</option>
+                  <option value="15">15分钟</option>
+                  <option value="30">30分钟</option>
+                  <option value="60">60分钟</option>
+                </select>
+              </label>
+
+              <label class="inline-flex items-center gap-1 cursor-pointer">
+                <input id="tts-autopage-checkbox" type="checkbox" checked class="accent-[var(--accent-lake)]" />
+                <span>自动翻页</span>
+              </label>
+
+              <button id="tts-play-btn" type="button" class="px-2.5 py-1 rounded font-medium cursor-pointer" style="background-color: var(--accent-lake); color: var(--text-rice);">
+                开始朗读
+              </button>
+              <button id="tts-stop-btn" type="button" class="px-2.5 py-1 rounded border cursor-pointer" style="border-color: var(--border-silk); background-color: var(--bg-surface);">
+                停止
+              </button>
+            </div>
+          </div>
+
+          <div id="selection-toolbar" class="hidden rounded-xl p-3 border shadow-study space-y-2 text-xs" style="background-color: var(--bg-parchment-alt); border-color: var(--accent-gold);">
+            <div id="selected-quote-preview" class="italic line-clamp-2" style="color: var(--text-ink-muted);"></div>
+            <div class="flex flex-wrap items-center gap-2">
+              <input id="highlight-note-input" type="text" placeholder="输入批注想法（可选）..." class="flex-1 min-w-[180px] px-3 py-1.5 rounded-lg border outline-none" style="background-color: var(--bg-surface); border-color: var(--border-silk); color: var(--text-ink);" />
+              <button id="save-highlight-btn" type="button" class="px-3 py-1.5 rounded-lg font-medium cursor-pointer" style="background-color: var(--accent-gold); color: var(--text-rice);">
+                保存划线批注 / 摘录
+              </button>
+              <button id="cancel-selection-btn" type="button" class="px-2.5 py-1.5 rounded-lg border cursor-pointer" style="border-color: var(--border-silk);">
+                取消
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <article id="reader-stage" data-book-theme="${escapeAttr(catMeta.themeCode)}" class="reader-stage lg:col-span-8 rounded-2xl p-6 sm:p-10 border shadow-study" style="border-color: var(--reader-border);">
+              <div id="reader-content-container" class="mx-auto transition-all duration-200" style="max-width: var(--reader-max-width);">
+                <div id="reader-prose" class="reader-prose">${renderedHtml}</div>
+              </div>
+
+              <div class="reader-chrome mt-8 pt-4 border-t flex items-center justify-between gap-3 text-xs" style="border-color: var(--reader-border);">
+                <button id="prev-chapter-btn" type="button" class="px-4 py-2 rounded-lg border cursor-pointer" style="border-color: var(--reader-border);">
+                  ← 上一章 / Prev
+                </button>
+                <span style="color: var(--text-ink-muted);">目录导览</span>
+                <button id="next-chapter-btn" type="button" class="px-4 py-2 rounded-lg border cursor-pointer" style="border-color: var(--reader-border);">
+                  下一章 / Next →
+                </button>
+              </div>
+            </article>
+
+            <aside id="reader-side-panel" class="reader-chrome lg:col-span-4 rounded-2xl p-4 border space-y-5 text-xs" style="background-color: var(--bg-parchment-alt); border-color: var(--border-silk);">
+              <div>
+                <h2 class="font-serifClassic font-semibold text-base mb-2">章节目录 Table of Contents</h2>
+                <ul id="reader-toc-list" class="space-y-1.5 max-h-60 overflow-y-auto pr-1">${tocHtml}</ul>
+              </div>
+
+              <div class="pt-4 border-t" style="border-color: var(--border-silk);">
+                <div class="flex items-center justify-between mb-2">
+                  <h2 class="font-serifClassic font-semibold text-base">划线与批注 Highlights</h2>
+                  <button id="export-book-highlights-btn" type="button" class="px-2.5 py-1 rounded border cursor-pointer" style="border-color: var(--accent-gold);">
+                    导出摘录 (.md)
+                  </button>
+                </div>
+                <div id="book-highlights-list" class="space-y-2 max-h-64 overflow-y-auto"></div>
+              </div>
+            </aside>
+          </div>
+        </div>
+      `;
+
+      initLocalReaderInteractions({
+        bookId: book.id,
+        bookTitle: book.title,
+        defaultCategoryTheme: catMeta.themeCode,
+        isMilitary,
+        plainText,
+      });
+    }
+
+    function escapeHtml(str: string): string {
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function escapeAttr(str: string): string {
+      return escapeHtml(str).replace(/'/g, '&#39;');
+    }
+
+    function initLocalReaderInteractions(opts: {
+      bookId: string;
+      bookTitle: string;
+      defaultCategoryTheme: string;
+      isMilitary: boolean;
+      plainText: string;
+    }) {
+      const { bookId: id, bookTitle: title, defaultCategoryTheme, isMilitary, plainText } = opts;
+      const rootEl = document.getElementById('reader-root')!;
+      const stageEl = document.getElementById('reader-stage')!;
+      const proseEl = document.getElementById('reader-prose')!;
+      const contentContainer = document.getElementById('reader-content-container')!;
+      const progressBar = document.getElementById('reading-progress-bar')!;
+      const progressLabel = document.getElementById('reading-progress-label')!;
+      const highlightsListEl = document.getElementById('book-highlights-list')!;
+      const twoPageBtn = document.getElementById('toggle-two-page-btn')!;
+
+      let currentSelectionText = '';
+      let ttsTimerHandle: number | null = null;
+      let isReadingAloud = false;
+
+      updateBookMeta(id, { status: 'reading', lastReadAt: new Date().toISOString() });
+
+      function recordDailyReadingMinute(mins = 1) {
+        try {
+          const today = new Date().toISOString().slice(0, 10);
+          const prefs = loadPrefs() as Record<string, any>;
+          const calendarMap: Record<string, number> = prefs.readingCalendar || {};
+          calendarMap[today] = (calendarMap[today] || 0) + mins;
+          prefs.readingCalendar = calendarMap;
+          savePrefs(prefs as any);
+        } catch {}
+      }
+
+      recordDailyReadingMinute(1);
+
+      function applyPreferences() {
+        const prefs = loadPrefs() as Record<string, any>;
+        const followGlobal = Boolean(prefs.readerFollowGlobal);
+        const followToggle = document.getElementById('follow-global-theme-toggle') as HTMLInputElement | null;
+        if (followToggle) followToggle.checked = followGlobal;
+
+        if (followGlobal) {
+          stageEl.removeAttribute('data-book-theme');
+          stageEl.style.backgroundColor = 'var(--bg-parchment-alt)';
+          stageEl.style.color = 'var(--text-ink)';
+        } else {
+          stageEl.setAttribute('data-book-theme', defaultCategoryTheme);
+          stageEl.style.backgroundColor = '';
+          stageEl.style.color = '';
+        }
+
+        const fontSize = prefs.readerFontSize || 18;
+        const lineHeight = prefs.readerLineHeight || 1.85;
+        const widthMode = prefs.readerWidth || 'medium';
+        const customFont = prefs.readerCustomFont || 'default';
+
+        proseEl.style.fontSize = `${fontSize}px`;
+        proseEl.style.lineHeight = String(lineHeight);
+        proseEl.style.fontFamily = customFont && customFont !== 'default' ? customFont : '';
+
+        const widthMap: Record<string, string> = {
+          narrow: '38rem',
+          medium: '52rem',
+          wide: '68rem',
+        };
+        contentContainer.style.maxWidth = widthMap[widthMode] || '52rem';
+
+        const fsInput = document.getElementById('reader-fontsize-range') as HTMLInputElement | null;
+        const fsVal = document.getElementById('reader-fontsize-val');
+        const lhSel = document.getElementById('reader-lineheight-select') as HTMLSelectElement | null;
+        const wSel = document.getElementById('reader-width-select') as HTMLSelectElement | null;
+        const fSel = document.getElementById('reader-font-select') as HTMLSelectElement | null;
+
+        if (fsInput) fsInput.value = String(fontSize);
+        if (fsVal) fsVal.textContent = `${fontSize}px`;
+        if (lhSel) lhSel.value = String(lineHeight);
+        if (wSel) wSel.value = widthMode;
+        if (fSel) fSel.value = customFont;
+
+        const savedProgress = prefs.bookMeta?.[id]?.progress;
+        if (typeof savedProgress === 'number') {
+          progressBar.style.width = `${savedProgress}%`;
+          progressLabel.textContent = `进度 ${savedProgress}%`;
+        }
+      }
+
+      function updateScrollProgress() {
+        const rect = stageEl.getBoundingClientRect();
+        const total = Math.max(1, stageEl.scrollHeight - window.innerHeight * 0.6);
+        const scrolled = Math.min(total, Math.max(0, -rect.top + window.innerHeight * 0.25));
+        const pct = Math.min(100, Math.max(0, Math.round((scrolled / total) * 100)));
+        progressBar.style.width = `${pct}%`;
+        progressLabel.textContent = `进度 ${pct}%`;
+
+        updateBookMeta(id, {
+          progress: pct,
+          status: pct >= 95 ? 'completed' : 'reading',
+          lastReadAt: new Date().toISOString(),
+        });
+      }
+
+      window.addEventListener('scroll', updateScrollProgress, { passive: true });
+      window.addEventListener('lakeside:theme-change', applyPreferences);
+
+      const minuteTimer = window.setInterval(() => {
+        if (!document.hidden) recordDailyReadingMinute(1);
+      }, 60000);
+
+      window.addEventListener('beforeunload', () => {
+        window.clearInterval(minuteTimer);
+        window.speechSynthesis?.cancel();
+      });
+
+      document.getElementById('follow-global-theme-toggle')?.addEventListener('change', (e) => {
+        const prefs = loadPrefs() as Record<string, any>;
+        prefs.readerFollowGlobal = (e.target as HTMLInputElement).checked;
+        savePrefs(prefs as any);
+        applyPreferences();
+      });
+
+      twoPageBtn.addEventListener('click', () => {
+        const isTwo = proseEl.classList.toggle('reader-columns-two');
+        twoPageBtn.textContent = isTwo ? '当前：双页模式' : '当前：单页模式';
+      });
+
+      document.getElementById('toggle-toc-drawer-btn')?.addEventListener('click', () => {
+        document.getElementById('reader-side-panel')?.classList.toggle('hidden');
+      });
+
+      if (isMilitary) {
+        document.getElementById('toggle-military-hud-btn')?.addEventListener('click', () => {
+          rootEl.classList.toggle('reader-immersive-hidden');
+        });
+        proseEl.addEventListener('click', () => {
+          if (window.getSelection()?.toString().trim()) return;
+          rootEl.classList.toggle('reader-immersive-hidden');
+        });
+      }
+
+      document.getElementById('reader-fontsize-range')?.addEventListener('input', (e) => {
+        const prefs = loadPrefs() as Record<string, any>;
+        prefs.readerFontSize = Number((e.target as HTMLInputElement).value);
+        savePrefs(prefs as any);
+        applyPreferences();
+      });
+
+      document.getElementById('reader-lineheight-select')?.addEventListener('change', (e) => {
+        const prefs = loadPrefs() as Record<string, any>;
+        prefs.readerLineHeight = Number((e.target as HTMLSelectElement).value);
+        savePrefs(prefs as any);
+        applyPreferences();
+      });
+
+      document.getElementById('reader-width-select')?.addEventListener('change', (e) => {
+        const prefs = loadPrefs() as Record<string, any>;
+        prefs.readerWidth = (e.target as HTMLSelectElement).value;
+        savePrefs(prefs as any);
+        applyPreferences();
+      });
+
+      document.getElementById('reader-font-select')?.addEventListener('change', (e) => {
+        const prefs = loadPrefs() as Record<string, any>;
+        prefs.readerCustomFont = (e.target as HTMLSelectElement).value;
+        savePrefs(prefs as any);
+        applyPreferences();
+      });
+
+      const headings = Array.from(proseEl.querySelectorAll('h1, h2, h3')) as HTMLElement[];
+      let activeHeadingIdx = 0;
+
+      function jumpToHeading(index: number) {
+        if (headings.length === 0) return;
+        activeHeadingIdx = Math.max(0, Math.min(headings.length - 1, index));
+        headings[activeHeadingIdx].scrollIntoView({ behavior: 'smooth', block: 'start' });
+        window.setTimeout(updateScrollProgress, 350);
+      }
+
+      document.querySelectorAll('.toc-jump-btn').forEach((btn, idx) => {
+        btn.addEventListener('click', () => jumpToHeading(idx));
+      });
+
+      document.getElementById('prev-chapter-btn')?.addEventListener('click', () => {
+        if (headings.length > 0) {
+          jumpToHeading(activeHeadingIdx - 1);
+        } else {
+          const step = proseEl.classList.contains('reader-columns-two')
+            ? proseEl.clientWidth
+            : window.innerHeight * 0.8;
+          proseEl.scrollBy({ left: -step, top: -step, behavior: 'smooth' });
+          window.scrollBy({ top: -window.innerHeight * 0.8, behavior: 'smooth' });
+          window.setTimeout(updateScrollProgress, 350);
+        }
+      });
+
+      document.getElementById('next-chapter-btn')?.addEventListener('click', () => {
+        if (headings.length > 0) {
+          jumpToHeading(activeHeadingIdx + 1);
+        } else {
+          const step = proseEl.classList.contains('reader-columns-two')
+            ? proseEl.clientWidth
+            : window.innerHeight * 0.8;
+          proseEl.scrollBy({ left: step, top: step, behavior: 'smooth' });
+          window.scrollBy({ top: window.innerHeight * 0.8, behavior: 'smooth' });
+          window.setTimeout(updateScrollProgress, 350);
+        }
+      });
+
+      const selectionToolbar = document.getElementById('selection-toolbar')!;
+      const selectedQuotePreview = document.getElementById('selected-quote-preview')!;
+      const highlightNoteInput = document.getElementById('highlight-note-input') as HTMLInputElement;
+
+      function renderHighlights() {
+        const items = loadHighlights().filter((h) => h.bookId === id);
+        if (items.length === 0) {
+          highlightsListEl.innerHTML = `<p style="color: var(--text-ink-muted);">选中正文文字即可添加划线批注与摘录。</p>`;
+          return;
+        }
+        highlightsListEl.innerHTML = items
+          .map(
+            (h) => `
+            <div class="p-2.5 rounded-lg border space-y-1" style="background-color: var(--bg-surface); border-color: var(--border-silk);">
+              <p class="italic">“${escapeHtml(h.quote)}”</p>
+              ${h.note ? `<p style="color: var(--accent-lake);">批注：${escapeHtml(h.note)}</p>` : ''}
+              <div class="text-[10px]" style="color: var(--text-ink-muted);">${h.createdAt.slice(0, 10)}</div>
+            </div>
+          `
+          )
+          .join('');
+      }
+
+      proseEl.addEventListener('mouseup', () => {
+        const sel = window.getSelection()?.toString().trim() || '';
+        if (sel.length >= 2) {
+          currentSelectionText = sel.slice(0, 400);
+          selectedQuotePreview.textContent = `已选摘录：“${currentSelectionText}”`;
+          selectionToolbar.classList.remove('hidden');
+        }
+      });
+
+      document.getElementById('cancel-selection-btn')?.addEventListener('click', () => {
+        currentSelectionText = '';
+        highlightNoteInput.value = '';
+        selectionToolbar.classList.add('hidden');
+      });
+
+      document.getElementById('save-highlight-btn')?.addEventListener('click', () => {
+        if (!currentSelectionText) return;
+        const list = loadHighlights();
+        list.unshift({
+          id: `hl-${Date.now()}`,
+          bookId: id,
+          bookTitle: title,
+          quote: currentSelectionText,
+          note: highlightNoteInput.value.trim(),
+          createdAt: new Date().toISOString(),
+        });
+        saveHighlights(list);
+        currentSelectionText = '';
+        highlightNoteInput.value = '';
+        selectionToolbar.classList.add('hidden');
+        renderHighlights();
+      });
+
+      document.getElementById('export-book-highlights-btn')?.addEventListener('click', () => {
+        const items = loadHighlights().filter((h) => h.bookId === id);
+        const mdLines = [
+          `# 《${title}》划线与摘录导出`,
+          '',
+          ...items.map(
+            (h, idx) =>
+              `## ${idx + 1}. 摘录（${h.createdAt.slice(0, 10)}）\n> ${h.quote}\n\n${h.note ? `**批注**：${h.note}\n` : ''}`
+          ),
+        ];
+        const blob = new Blob([mdLines.join('\n')], { type: 'text/markdown;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${title}-摘录批注.md`;
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      const voiceSelect = document.getElementById('tts-voice-select') as HTMLSelectElement;
+      const rateSelect = document.getElementById('tts-rate-select') as HTMLSelectElement;
+      const timerSelect = document.getElementById('tts-timer-select') as HTMLSelectElement;
+      const autoPageCheckbox = document.getElementById('tts-autopage-checkbox') as HTMLInputElement;
+
+      function populateVoices() {
+        if (!('speechSynthesis' in window)) return;
+        const voices = window.speechSynthesis.getVoices();
+        const zh = voices.filter((v) => /zh|cmn|chinese/i.test(v.lang));
+        const pool = zh.length > 0 ? zh : voices;
+        voiceSelect.innerHTML = pool
+          .map((v) => `<option value="${escapeAttr(v.name)}">${escapeHtml(v.name)} (${escapeHtml(v.lang)})</option>`)
+          .join('');
+      }
+
+      if ('speechSynthesis' in window) {
+        populateVoices();
+        window.speechSynthesis.onvoiceschanged = populateVoices;
+      }
+
+      function stopTts() {
+        isReadingAloud = false;
+        if (ttsTimerHandle) {
+          window.clearTimeout(ttsTimerHandle);
+          ttsTimerHandle = null;
+        }
+        window.speechSynthesis?.cancel();
+      }
+
+      function startTts() {
+        if (!('speechSynthesis' in window)) return;
+        stopTts();
+        const chunks = (plainText || proseEl.innerText || '')
+          .split(/(?<=[。！？；\n])/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+        if (chunks.length === 0) return;
+
+        isReadingAloud = true;
+        const mins = Number(timerSelect.value || '0');
+        if (mins > 0) {
+          ttsTimerHandle = window.setTimeout(() => stopTts(), mins * 60 * 1000);
+        }
+
+        const rate = Number(rateSelect.value || '1');
+        const chosenVoice = window.speechSynthesis
+          .getVoices()
+          .find((v) => v.name === voiceSelect.value);
+
+        let idx = 0;
+        const speakNext = () => {
+          if (!isReadingAloud || idx >= chunks.length) {
+            stopTts();
+            return;
+          }
+          const utter = new SpeechSynthesisUtterance(chunks[idx]);
+          utter.rate = rate;
+          if (chosenVoice) utter.voice = chosenVoice;
+          utter.onend = () => {
+            idx += 1;
+            if (autoPageCheckbox.checked && idx % 8 === 0) {
+              window.scrollBy({ top: window.innerHeight * 0.65, behavior: 'smooth' });
+            }
+            speakNext();
+          };
+          utter.onerror = () => stopTts();
+          window.speechSynthesis.speak(utter);
+        };
+        speakNext();
+      }
+
+      document.getElementById('tts-play-btn')?.addEventListener('click', startTts);
+      document.getElementById('tts-stop-btn')?.addEventListener('click', stopTts);
+
+      applyPreferences();
+      renderHighlights();
+    }
+  </script>
+</BaseLayout>

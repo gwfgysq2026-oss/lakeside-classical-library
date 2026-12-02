@@ -1,0 +1,48 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ReaderWorkbench from '../../components/reader/ReaderWorkbench.astro';
+import { extractTocFromMarkdown } from '../../utils/parser';
+
+export async function getStaticPaths() {
+  const books = await getCollection('books');
+  return books.map((book) => ({
+    params: { slug: book.slug },
+    props: { book },
+  }));
+}
+
+const { book } = Astro.props;
+const { Content } = await book.render();
+const toc = extractTocFromMarkdown(book.body || '');
+const plainText = (book.body || '').replace(/[#>*_`~\-]/g, ' ');
+---
+
+<BaseLayout title={book.data.title} subtitle={book.data.description}>
+  <ReaderWorkbench
+    bookId={book.slug}
+    title={book.data.title}
+    description={book.data.description}
+    category={book.data.category}
+    author={book.data.author || '公版收录'}
+    wordCount={book.data.wordCount || plainText.length}
+    initialHtml=""
+    initialPlainText={plainText}
+    initialToc={toc}
+  />
+
+  <div id="astro-rendered-content" class="hidden">
+    <Content />
+  </div>
+
+  <script is:inline>
+    (function () {
+      const src = document.getElementById('astro-rendered-content');
+      const target = document.getElementById('reader-prose');
+      if (src && target && !target.innerHTML.trim()) {
+        target.innerHTML = src.innerHTML;
+      }
+      src?.remove();
+    })();
+  </script>
+</BaseLayout>

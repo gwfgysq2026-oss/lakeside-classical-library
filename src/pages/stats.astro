@@ -1,0 +1,251 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="阅读统计" subtitle="Reading Stats, Goals & Achievements · 图表、阅读日历、目标与徽章">
+  <section class="mb-6">
+    <h1 class="font-serifClassic text-2xl font-semibold">
+      阅读统计、目标与成就 <span class="text-sm font-normal" style="color: var(--text-ink-muted);">/ Stats, Goals & Badges</span>
+    </h1>
+    <p class="text-xs mt-1" style="color: var(--text-ink-muted);">
+      数据均来自本地浏览器记录；建议定期前往“关于我的”或本页导出备份。
+    </p>
+  </section>
+
+  <section class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+    <div class="rounded-xl p-4 border" style="background-color: var(--bg-parchment-alt); border-color: var(--border-silk);">
+      <div class="text-xs" style="color: var(--text-ink-muted);">累计阅读时长 Total Minutes</div>
+      <div id="stat-total-minutes" class="font-serifClassic text-2xl font-bold mt-1" style="color: var(--accent-lake);">0 分</div>
+    </div>
+    <div class="rounded-xl p-4 border" style="background-color: var(--bg-parchment-alt); border-color: var(--border-silk);">
+      <div class="text-xs" style="color: var(--text-ink-muted);">累计阅读天数 Reading Days</div>
+      <div id="stat-reading-days" class="font-serifClassic text-2xl font-bold mt-1" style="color: var(--accent-gold);">0 天</div>
+    </div>
+    <div class="rounded-xl p-4 border" style="background-color: var(--bg-parchment-alt); border-color: var(--border-silk);">
+      <div class="text-xs" style="color: var(--text-ink-muted);">已读完书籍 Completed Books</div>
+      <div id="stat-completed-books" class="font-serifClassic text-2xl font-bold mt-1">0 本</div>
+    </div>
+    <div class="rounded-xl p-4 border" style="background-color: var(--bg-parchment-alt); border-color: var(--border-silk);">
+      <div class="text-xs" style="color: var(--text-ink-muted);">已解锁成就 Unlocked Badges</div>
+      <div id="stat-unlocked-badges" class="font-serifClassic text-2xl font-bold mt-1" style="color: var(--accent-lake);">0 / 4</div>
+    </div>
+  </section>
+
+  <section class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+    <div class="rounded-2xl p-5 border" style="background-color: var(--bg-parchment-alt); border-color: var(--border-silk);">
+      <h2 class="font-serifClassic text-base font-semibold mb-3">近 7 日阅读时长（分钟）</h2>
+      <canvas id="weekly-minutes-chart" height="190"></canvas>
+    </div>
+
+    <div class="rounded-2xl p-5 border" style="background-color: var(--bg-parchment-alt); border-color: var(--border-silk);">
+      <h2 class="font-serifClassic text-base font-semibold mb-3">藏书阅读进度概览（%）</h2>
+      <canvas id="book-progress-chart" height="190"></canvas>
+    </div>
+  </section>
+
+  <section class="rounded-2xl p-5 border mb-8" style="background-color: var(--bg-parchment-alt); border-color: var(--border-silk);">
+    <h2 class="font-serifClassic text-base font-semibold mb-1">阅读日历 · Reading Calendar（近 28 天）</h2>
+    <p class="text-xs mb-3" style="color: var(--text-ink-muted);">色块越深表示当日阅读时长越久</p>
+    <div id="reading-calendar-grid" class="grid grid-cols-7 sm:grid-cols-14 gap-2 text-xs"></div>
+  </section>
+
+  <section id="goals" class="rounded-2xl p-5 border mb-8 space-y-4" style="background-color: var(--bg-parchment-alt); border-color: var(--border-silk);">
+    <h2 class="font-serifClassic text-lg font-semibold">阅读目标设定 · Reading Goals</h2>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+      <div class="p-4 rounded-xl border space-y-2" style="background-color: var(--bg-surface); border-color: var(--border-silk);">
+        <div class="font-semibold">每日目标（分钟）</div>
+        <input id="goal-daily-min" type="number" min="5" max="600" value="30" class="w-full px-3 py-1.5 rounded border" style="background-color: var(--bg-parchment); border-color: var(--border-silk); color: var(--text-ink);" />
+        <div id="goal-daily-progress-text" style="color: var(--accent-lake);">今日进度：0 / 30 分钟</div>
+      </div>
+
+      <div class="p-4 rounded-xl border space-y-2" style="background-color: var(--bg-surface); border-color: var(--border-silk);">
+        <div class="font-semibold">每周目标（分钟）</div>
+        <input id="goal-weekly-min" type="number" min="15" max="3000" value="180" class="w-full px-3 py-1.5 rounded border" style="background-color: var(--bg-parchment); border-color: var(--border-silk); color: var(--text-ink);" />
+        <div id="goal-weekly-progress-text" style="color: var(--accent-lake);">本周进度：0 / 180 分钟</div>
+      </div>
+
+      <div class="p-4 rounded-xl border space-y-2" style="background-color: var(--bg-surface); border-color: var(--border-silk);">
+        <div class="font-semibold">每月目标（分钟）</div>
+        <input id="goal-monthly-min" type="number" min="30" max="10000" value="600" class="w-full px-3 py-1.5 rounded border" style="background-color: var(--bg-parchment); border-color: var(--border-silk); color: var(--text-ink);" />
+        <div id="goal-monthly-progress-text" style="color: var(--accent-lake);">本月进度：0 / 600 分钟</div>
+      </div>
+    </div>
+
+    <button id="save-goals-btn" type="button" class="px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer" style="background-color: var(--accent-lake); color: var(--text-rice);">
+      保存阅读目标
+    </button>
+  </section>
+
+  <section id="badges" class="rounded-2xl p-5 border space-y-4" style="background-color: var(--bg-parchment-alt); border-color: var(--border-silk);">
+    <h2 class="font-serifClassic text-lg font-semibold">阅读成就徽章 · Achievement Badges</h2>
+    <div id="badges-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+  </section>
+
+  <script>
+    import Chart from 'chart.js/auto';
+    import { loadHighlights, loadNotes, loadPrefs, savePrefs } from '../utils/storage';
+
+    const prefs = loadPrefs() as Record<string, any>;
+    const calendarMap: Record<string, number> = prefs.readingCalendar || {};
+    const goals = prefs.readingGoals || { daily: 30, weekly: 180, monthly: 600 };
+
+    const dailyInput = document.getElementById('goal-daily-min') as HTMLInputElement;
+    const weeklyInput = document.getElementById('goal-weekly-min') as HTMLInputElement;
+    const monthlyInput = document.getElementById('goal-monthly-min') as HTMLInputElement;
+
+    dailyInput.value = String(goals.daily);
+    weeklyInput.value = String(goals.weekly);
+    monthlyInput.value = String(goals.monthly);
+
+    const entries = Object.entries(calendarMap);
+    const totalMinutes = entries.reduce((sum, [, mins]) => sum + Number(mins || 0), 0);
+    const activeDays = entries.filter(([, mins]) => Number(mins || 0) > 0).length;
+    const completedBooksCount = Object.values(prefs.bookMeta || {}).filter(
+      (m: any) => m?.status === 'completed'
+    ).length;
+
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const monthPrefix = todayStr.slice(0, 7);
+    const todayMins = Number(calendarMap[todayStr] || 0);
+    const monthMins = entries
+      .filter(([d]) => d.startsWith(monthPrefix))
+      .reduce((sum, [, m]) => sum + Number(m || 0), 0);
+
+    const last7Labels: string[] = [];
+    const last7Values: number[] = [];
+    for (let i = 6; i >= 0; i--) {
+      const dt = new Date(Date.now() - i * 86400000);
+      const key = dt.toISOString().slice(0, 10);
+      last7Labels.push(key.slice(5));
+      last7Values.push(Number(calendarMap[key] || 0));
+    }
+    const weekMins = last7Values.reduce((a, b) => a + b, 0);
+
+    const badges = [
+      {
+        title: '初入湖畔书斋',
+        desc: '累计阅读时长达到 15 分钟',
+        unlocked: totalMinutes >= 15,
+      },
+      {
+        title: '墨香摘录者',
+        desc: '累计创建至少 1 条划线摘录或读书笔记',
+        unlocked: loadHighlights().length + loadNotes().length >= 1,
+      },
+      {
+        title: '卷帙渐丰',
+        desc: '完成至少 1 本书的阅读',
+        unlocked: completedBooksCount >= 1,
+      },
+      {
+        title: '湖畔恒读',
+        desc: '累计阅读天数达到 3 天',
+        unlocked: activeDays >= 3,
+      },
+    ];
+
+    const unlockedCount = badges.filter((b) => b.unlocked).length;
+
+    document.getElementById('stat-total-minutes')!.textContent = `${totalMinutes} 分`;
+    document.getElementById('stat-reading-days')!.textContent = `${activeDays} 天`;
+    document.getElementById('stat-completed-books')!.textContent = `${completedBooksCount} 本`;
+    document.getElementById('stat-unlocked-badges')!.textContent = `${unlockedCount} / ${badges.length}`;
+
+    document.getElementById('goal-daily-progress-text')!.textContent = `今日进度：${todayMins} / ${goals.daily} 分钟`;
+    document.getElementById('goal-weekly-progress-text')!.textContent = `本周进度：${weekMins} / ${goals.weekly} 分钟`;
+    document.getElementById('goal-monthly-progress-text')!.textContent = `本月进度：${monthMins} / ${goals.monthly} 分钟`;
+
+    const calGrid = document.getElementById('reading-calendar-grid')!;
+    const calCells: string[] = [];
+    for (let i = 27; i >= 0; i--) {
+      const dt = new Date(Date.now() - i * 86400000);
+      const key = dt.toISOString().slice(0, 10);
+      const mins = Number(calendarMap[key] || 0);
+      const bg =
+        mins >= 30
+          ? 'var(--accent-lake)'
+          : mins > 0
+            ? 'var(--accent-gold)'
+            : 'var(--bg-surface)';
+      const fg = mins > 0 ? 'var(--text-rice)' : 'var(--text-ink-muted)';
+      calCells.push(`
+        <div class="p-2 rounded-lg border text-center" style="background-color: ${bg}; color: ${fg}; border-color: var(--border-silk);" title="${key}：${mins} 分钟">
+          <div>${key.slice(5)}</div>
+          <div class="font-semibold">${mins}m</div>
+        </div>
+      `);
+    }
+    calGrid.innerHTML = calCells.join('');
+
+    document.getElementById('badges-grid')!.innerHTML = badges
+      .map(
+        (b) => `
+        <div class="p-4 rounded-xl border space-y-1.5" style="background-color: var(--bg-surface); border-color: ${
+          b.unlocked ? 'var(--accent-gold)' : 'var(--border-silk)'
+        }; opacity: ${b.unlocked ? '1' : '0.58'};">
+          <div class="text-xs font-semibold" style="color: ${b.unlocked ? 'var(--accent-gold)' : 'var(--text-ink-muted)'};">
+            ${b.unlocked ? '★ 已解锁 Unlocked' : '☆ 未解锁 Locked'}
+          </div>
+          <div class="font-serifClassic font-semibold text-base">${b.title}</div>
+          <p class="text-xs" style="color: var(--text-ink-muted);">${b.desc}</p>
+        </div>
+      `
+      )
+      .join('');
+
+    document.getElementById('save-goals-btn')?.addEventListener('click', () => {
+      const latest = loadPrefs() as Record<string, any>;
+      latest.readingGoals = {
+        daily: Math.max(5, Number(dailyInput.value) || 30),
+        weekly: Math.max(15, Number(weeklyInput.value) || 180),
+        monthly: Math.max(30, Number(monthlyInput.value) || 600),
+      };
+      savePrefs(latest as any);
+      window.location.reload();
+    });
+
+    const c1 = document.getElementById('weekly-minutes-chart') as HTMLCanvasElement;
+    if (c1) {
+      new Chart(c1, {
+        type: 'bar',
+        data: {
+          labels: last7Labels,
+          datasets: [
+            {
+              label: '阅读时长（分钟）',
+              data: last7Values,
+              backgroundColor: 'rgba(59, 122, 117, 0.75)',
+              borderRadius: 6,
+            },
+          ],
+        },
+        options: { responsive: true, plugins: { legend: { display: false } } },
+      });
+    }
+
+    const metaEntries = Object.entries(prefs.bookMeta || {});
+    const c2 = document.getElementById('book-progress-chart') as HTMLCanvasElement;
+    if (c2) {
+      new Chart(c2, {
+        type: 'bar',
+        data: {
+          labels: metaEntries.length > 0 ? metaEntries.map(([id]) => id) : ['暂无记录'],
+          datasets: [
+            {
+              label: '完成进度 (%)',
+              data: metaEntries.length > 0 ? metaEntries.map(([, m]: any) => m?.progress || 0) : [0],
+              backgroundColor: 'rgba(182, 141, 64, 0.78)',
+              borderRadius: 6,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          scales: { y: { min: 0, max: 100 } },
+          plugins: { legend: { display: false } },
+        },
+      });
+    }
+  </script>
+</BaseLayout>

@@ -1,0 +1,195 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import CloudBorderSvg from '../components/common/CloudBorderSvg.astro';
+import { COPYRIGHT_DISCLAIMER_MAIN } from '../utils/constants';
+---
+
+<BaseLayout title="关于我的" subtitle="About Me · www.daifq.ccwu.cc 与 Cloudflare 数字书房架构">
+  <section class="max-w-4xl mx-auto space-y-6">
+    <div
+      class="rounded-2xl p-6 sm:p-8 border space-y-3"
+      style="background-color: var(--bg-parchment-alt); border-color: var(--accent-gold);"
+    >
+      <p class="text-xs uppercase tracking-widest" style="color: var(--accent-lake);">
+        About Me · Personal Digital Identity
+      </p>
+      <h1 class="font-serifClassic text-2xl sm:text-3xl font-bold">
+        关于我与湖畔数字书房 <span class="text-sm font-normal" style="color: var(--text-ink-muted);">/ About & Architecture</span>
+      </h1>
+      <div class="flex flex-wrap items-center gap-3 pt-1 text-xs sm:text-sm">
+        <span class="px-3 py-1 rounded-lg font-medium" style="background-color: var(--accent-gold-soft);">
+          个人专属域名：www.daifq.ccwu.cc
+        </span>
+        <a
+          href="mailto:Gwfgysq2026@gmail.com"
+          class="px-3 py-1 rounded-lg border underline decoration-[var(--accent-lake)]"
+          style="border-color: var(--border-silk);"
+        >
+          联系邮箱：Gwfgysq2026@gmail.com
+        </a>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <article class="rounded-xl p-5 border space-y-2" style="background-color: var(--bg-parchment-alt); border-color: var(--border-silk);">
+        <h2 class="font-serifClassic text-base font-semibold" style="color: var(--accent-lake);">
+          个人品牌标识 · Brand Identity
+        </h2>
+        <p class="text-xs sm:text-sm leading-relaxed" style="color: var(--text-ink-muted);">
+          打造独一无二的个人数字身份，兼具辨识度、专业性与品牌质感，让阅读、治学与整理手札拥有清雅而恒久的书房场域。
+        </p>
+      </article>
+
+      <article class="rounded-xl p-5 border space-y-2" style="background-color: var(--bg-parchment-alt); border-color: var(--border-silk);">
+        <h2 class="font-serifClassic text-base font-semibold" style="color: var(--accent-lake);">
+          安全托管架构 · Cloudflare Hosting
+        </h2>
+        <p class="text-xs sm:text-sm leading-relaxed" style="color: var(--text-ink-muted);">
+          已接入 Cloudflare，具备 CDN 加速、DNS 管理、安全防护及 HTTPS 加密服务的技术基础，保障访问流畅与传输安全。
+        </p>
+      </article>
+
+      <article class="rounded-xl p-5 border space-y-2" style="background-color: var(--bg-parchment-alt); border-color: var(--border-silk);">
+        <h2 class="font-serifClassic text-base font-semibold" style="color: var(--accent-lake);">
+          长期持有规划 · DNSHE Domain Plan
+        </h2>
+        <p class="text-xs sm:text-sm leading-relaxed" style="color: var(--text-ink-muted);">
+          通过 DNSHE 免费域名平台注册，具体有效期限及续期政策以平台登记信息为准；日常注意及时关注域名状态与续期规则。
+        </p>
+      </article>
+
+      <article class="rounded-xl p-5 border space-y-2" style="background-color: var(--bg-parchment-alt); border-color: var(--border-silk);">
+        <h2 class="font-serifClassic text-base font-semibold" style="color: var(--accent-lake);">
+          灵活部署优势 · Scalable Edge Ecosystem
+        </h2>
+        <p class="text-xs sm:text-sm leading-relaxed" style="color: var(--text-ink-muted);">
+          基于 Cloudflare 生态，可根据未来需求灵活部署个人网站、知识库、博客及其他线上服务，实现个人数字资产的持续扩展。
+        </p>
+      </article>
+    </div>
+
+    <div class="rounded-2xl p-6 border space-y-2" style="background-color: var(--bg-surface); border-color: var(--border-silk);">
+      <h2 class="font-serifClassic text-lg font-semibold">发展愿景 · Vision</h2>
+      <p class="text-xs sm:text-sm leading-relaxed" style="color: var(--text-ink-muted);">
+        以专属域名 <strong>www.daifq.ccwu.cc</strong> 为核心，构建长期稳定、独立自主、可持续发展的个人数字空间。
+      </p>
+    </div>
+
+    <CloudBorderSvg variant="divider" />
+
+    <div
+      class="rounded-2xl p-6 border space-y-4"
+      style="background-color: var(--bg-parchment-alt); border-color: var(--accent-gold);"
+    >
+      <div class="space-y-1">
+        <h2 class="font-serifClassic text-lg font-semibold">
+          多设备同步提示与本地数据备份 <span class="text-xs font-normal" style="color: var(--text-ink-muted);">/ Local Storage & Backup</span>
+        </h2>
+        <p class="text-xs leading-relaxed" style="color: var(--text-ink-muted);">
+          本图书馆的阅读进度、批注摘录、富文本笔记、3D 书架排序、阅读统计/目标/成就、上传图书元数据及显示偏好均保存在<strong>当前浏览器的本地存储（localStorage / IndexedDB）</strong>中，<strong>不会自动跨设备云端同步</strong>。更换设备、更换浏览器或清理站点数据前，请务必导出 JSON 备份文件。
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-3">
+        <button
+          id="export-full-library-btn"
+          type="button"
+          class="px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer"
+          style="background-color: var(--accent-lake); color: var(--text-rice);"
+        >
+          导出全量本地数据 (.json)
+        </button>
+
+        <label
+          class="px-4 py-2 rounded-lg border text-xs font-medium cursor-pointer"
+          style="background-color: var(--bg-surface); border-color: var(--border-silk);"
+        >
+          <span>导入恢复备份 (.json)</span>
+          <input id="import-full-library-input" type="file" accept="application/json,.json" class="hidden" />
+        </label>
+
+        <span id="backup-status-text" class="text-xs" style="color: var(--accent-lake);"></span>
+      </div>
+    </div>
+
+    <div class="rounded-xl p-4 border text-xs text-center" style="background-color: var(--bg-surface); border-color: var(--border-silk); color: var(--text-ink-muted);">
+      {COPYRIGHT_DISCLAIMER_MAIN}
+    </div>
+  </section>
+
+  <script>
+    import {
+      getCoverFromIndexedDB,
+      HIGHLIGHTS_KEY,
+      loadUploadedBooks,
+      NOTES_KEY,
+      PREFS_STORAGE_KEY,
+      saveCoverToIndexedDB,
+      UPLOADED_BOOKS_KEY,
+    } from '../utils/storage';
+
+    const statusEl = document.getElementById('backup-status-text')!;
+
+    document.getElementById('export-full-library-btn')?.addEventListener('click', async () => {
+      const uploadedWithCovers = await Promise.all(
+        loadUploadedBooks().map(async (book) => {
+          const idbCover = await getCoverFromIndexedDB(book.id);
+          return {
+            ...book,
+            coverDataUrl: idbCover || book.coverDataUrl || '',
+          };
+        })
+      );
+
+      const bundle = {
+        exportedAt: new Date().toISOString(),
+        domain: 'www.daifq.ccwu.cc',
+        prefs: JSON.parse(localStorage.getItem(PREFS_STORAGE_KEY) || '{}'),
+        uploadedBooks: uploadedWithCovers,
+        highlights: JSON.parse(localStorage.getItem(HIGHLIGHTS_KEY) || '[]'),
+        notes: JSON.parse(localStorage.getItem(NOTES_KEY) || '[]'),
+      };
+
+      const blob = new Blob([JSON.stringify(bundle, null, 2)], {
+        type: 'application/json;charset=utf-8',
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `湖畔古典书房-全量备份-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      statusEl.textContent = '全量备份 JSON（含本地封面）已生成并下载。';
+    });
+
+    document.getElementById('import-full-library-input')?.addEventListener('change', async (e) => {
+      const file = (e.target as HTMLInputElement).files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const data = JSON.parse(text);
+        if (data.prefs) {
+          localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(data.prefs));
+        }
+        if (Array.isArray(data.uploadedBooks)) {
+          localStorage.setItem(UPLOADED_BOOKS_KEY, JSON.stringify(data.uploadedBooks));
+          for (const b of data.uploadedBooks) {
+            if (b && b.id && b.coverDataUrl) {
+              await saveCoverToIndexedDB(b.id, b.coverDataUrl);
+            }
+          }
+        }
+        if (Array.isArray(data.highlights)) {
+          localStorage.setItem(HIGHLIGHTS_KEY, JSON.stringify(data.highlights));
+        }
+        if (Array.isArray(data.notes)) {
+          localStorage.setItem(NOTES_KEY, JSON.stringify(data.notes));
+        }
+        statusEl.textContent = '备份恢复成功，正在刷新页面应用数据……';
+        window.setTimeout(() => window.location.reload(), 600);
+      } catch {
+        statusEl.textContent = '备份文件解析失败，请确认选择了有效的导出 JSON 文件。';
+      }
+    });
+  </script>
+</BaseLayout>
